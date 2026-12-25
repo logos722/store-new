@@ -1,4 +1,5 @@
 import { getApiUrl } from '@/shared/utils/getApiUrl';
+import { parseProduct } from '@/shared/api/parseProduct';
 export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
 import { Product } from '@/types/product';
@@ -37,7 +38,7 @@ async function getProduct(id: string): Promise<Product> {
       notFound();
     }
 
-    return await res.json();
+    return parseProduct(await res.json());
   } catch (error) {
     console.error('Error fetching product for metadata:', error);
     notFound();
@@ -83,7 +84,7 @@ export default async function ProductPage({ params }: PageProps) {
       )}
 
       {/* Клиентский компонент с интерактивностью */}
-      <ProductPageClient product={product as Product} />
+      <ProductPageClient product={product} />
     </>
   );
 }

@@ -1,6 +1,8 @@
 # Техническое состояние Store New
 
 Аудит: **2026-12-25**, commit **42d93bc**. Исходное рабочее дерево чистое.
+Повторная проверка A-01/A-02 на Node 24 / Next 15 приведена в конце отчёта;
+исходные измерения ниже сохранены как история аудита.
 Результат: [29 приоритетных задач](backlog.md),
 [карта архитектуры](../architecture.md),
 [правила](../rules/project.md) и три проектных skills через [AGENTS.md](../../AGENTS.md).
@@ -273,3 +275,56 @@ production build, не на dev server. Внешние scripts/POST исполь
 Финальные команды валидации выполнены после инфраструктурной ошибки обычного
 shell runner; повторный разрешённый запуск завершился успешно. Сам audit не
 добавляет исполняемых скриптов и не меняет права/глобальные настройки среды.
+
+## Повторная проверка A-01 / A-02 — 2026-12-25
+
+Ветка `fix/a-01-a-02` от `master` (`eda2835`), совпадение с `remote/master`
+подтверждено после fetch. Задачи: [A-01 / #39](https://github.com/logos722/store-new/issues/39),
+[A-02 / #40](https://github.com/logos722/store-new/issues/40).
+
+Node **24.22.2** установлен локально в игнорируемой `.tools/node-v24.22.2-win-x64`.
+Официальный ZIP сверен с SHASUMS256.txt (SHA-256
+`ca1bff5d8ead13c9f2ea404a176db46bd430704d5b5113734049fa365e7799e2`).
+Глобальный NVM/PATH не переключался. Для повторения в PowerShell из корня проекта:
+
+```powershell
+$env:PATH = "$PWD/.tools/node-v24.22.2-win-x64;$env:PATH"
+$env:npm_config_cache = "$PWD/.tools/npm-cache"
+node --version
+npm run check:environment
+```
+
+На другой машине установить Node из `.nvmrc` обычным менеджером версий.
+`.tools` исключена также из Docker context. Manifest/lockfile версий не менялись;
+`npm ci` завершился успешно (npm 11.19.1, 387 установленных пакетов).
+
+| Проверка | Результат |
+| --- | --- |
+| `npm run check:environment` | Node 24.22.2; все 31 прямые зависимости совпадают с lockfile |
+| `npm ls --depth=0` | Exit 0; нет missing/invalid/extraneous; Next 15.5.29, sharp 0.35.5, swiper 12.2.0 |
+| `npm run lint` | Exit 0 |
+| `npm run build` | Exit 0; Next 15.5.29, 25/25 статических страниц |
+| `npm run typecheck` | Exit 0 после сборки |
+| `npm run smoke:product` | Exit 0; /health и 9 product fixtures |
+| `npm audit --omit=dev` | 0 уязвимостей |
+| `npm audit` | Exit 1; 20 записей: 2 moderate, 17 high, 1 critical; отдельный объём A-12 |
+| Docker server info | CLI доступен, daemon pipe отсутствует; контейнер не собран/не запущен |
+
+Smoke запускает production Next и локальный HTTP backend на временных loopback
+портах, останавливает оба процесса. Известная, отсутствующая, неизвестная, null,
+объект вместо groupId, `__proto__`, `constructor` и отсутствующая category:
+HTTP 200, товар/цена, metadata, Product JSON-LD и точные назначения breadcrumbs
+проверены. Некорректный price (строка) отклонён до рендера товара.
+Проверки environment и smoke добавлены в CI, новых зависимостей нет.
+
+DTO сверялся с `C:/store-new-backNode/controllers/product.controller.js` и
+`models/product.model.js`: группа/описание/category необязательны, image может
+быть null, остаток приходит как stock. Backend не изменялся.
+Глобальный Product по-прежнему требует quantity; parser задаёт 0 как отсутствие
+позиции корзины, store при добавлении назначает собственное количество.
+Общее разделение типов остаётся в A-24. Ошибки загрузки/DTO пока используют
+существующий notFound; различение ошибок остаётся в A-05.
+
+Ограничения этой повторной проверки: HTTP SSR, без браузерной проверки гидратации,
+реального backend/production и Docker. Успешная локальная сборка подтверждает
+Node 24 / Next 15, но не прохождение контейнерного CI gate.

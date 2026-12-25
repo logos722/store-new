@@ -76,6 +76,11 @@ Production-маршрутизация известна из `DEPLOYMENT.md`, к�
 | Sitemap | CatalogInfo → backend, по одному запросу категории с limit=5000 → только товары со slug → дедупликация по id |
 
 Серверные getProduct/getCategoryProducts вызываются из metadata и страницы.
+Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata и UI:
+проверяются id/name, конечные числовые price/stock, необязательные поля
+нормализуются. ProductPageClient добавляет группу и подкатегорию в breadcrumbs
+только для собственного ключа CatalogInfo; неизвестная/отсутствующая группа
+оставляет цепочку главная → каталог → товар.
 Не считать их автоматически одним backend-запросом: в локальном smoke для обычного
 товара наблюдались два обращения. Это измерение Next 14, не доказательство
 поведения зафиксированного Next 15 (A-19).
