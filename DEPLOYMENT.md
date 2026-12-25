@@ -3,6 +3,8 @@
 The server infrastructure and full Russian runbook live in the backend repository under `deploy/RUNBOOK.md`.
 
 - Use Node.js from `.nvmrc`; `npm ci`, `npm run lint`, `npm run build`, `npm run typecheck` must pass.
+- After `npm ci`, run `npm run check:environment` to verify the exact Node version and every direct installed dependency against the lockfile. `npm ls --depth=0` must also report no missing, invalid or extraneous dependencies.
+- After building, run `npm run smoke:product`. It starts a production Next process and a local fixture backend on temporary loopback ports, checks `/health` and product rendering/metadata/breadcrumbs, and stops both processes. No live backend or real orders are used.
 - Docker creates Next.js standalone output and runs `node server.js` as user `node`. A live backend is not required at build time.
 - Public `NEXT_PUBLIC_*` values are Docker build arguments, never secrets. Change them by rebuilding the image. The workflow exposes analytics IDs as repository Variables, disabled by default.
 - `API_BASE_URL` is server runtime configuration (`http://backend:5000` in Compose). It is not exported through next.config. Browsers use same-origin `/api/...`.

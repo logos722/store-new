@@ -19,10 +19,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run check:environment
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run build
       - run: npm run typecheck
+      - run: npm run smoke:product
 
       - name: Build production container and check liveness
         run: |

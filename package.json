@@ -13,7 +13,9 @@
     "perf": "npm run build && npm run start",
     "lighthouse": "lighthouse http://localhost:3000 --view --preset=desktop",
     "lighthouse:mobile": "lighthouse http://localhost:3000 --view",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke:product": "node scripts/smoke-product.mjs",
+    "check:environment": "node scripts/check-environment.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.72.1",

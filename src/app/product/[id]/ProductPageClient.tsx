@@ -38,19 +38,31 @@ const ProductPageClient = ({ product }: { product: Product }) => {
     }
   };
 
-  const productGroup = CatalogInfo[product.groupId];
+  const productGroup =
+    typeof product.groupId === 'string' &&
+    Object.hasOwn(CatalogInfo, product.groupId)
+      ? CatalogInfo[product.groupId]
+      : undefined;
 
   const breadcrumbItems = [
     { name: 'Главная', href: '/' },
     { name: 'Каталог', href: '/catalog' },
-    { name: productGroup.title, href: `/catalog/${productGroup.slug}` },
-    {
-      name: product.category,
-      href: `/catalog/${productGroup.slug}?category=${encodeURIComponent(product.category)}`,
-    },
+    ...(productGroup
+      ? [
+          { name: productGroup.title, href: `/catalog/${productGroup.slug}` },
+          ...(product.category
+            ? [
+                {
+                  name: product.category,
+                  href: `/catalog/${productGroup.slug}?category=${encodeURIComponent(product.category)}`,
+                },
+              ]
+            : []),
+        ]
+      : []),
     {
       name: product.name,
-      href: `/product/${product.slug || product.id}`,
+      href: `/product/${encodeURIComponent(product.slug || product.id)}`,
       current: true,
     },
   ];
