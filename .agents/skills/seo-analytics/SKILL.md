@@ -1,0 +1,69 @@
+---
+name: seo-analytics
+description: Изменение Metadata API, JSON-LD, sitemap, robots, ecommerce-аналитики и Web Vitals Store New с проверкой SSR и конфигурации окружений.
+---
+
+# SEO и наблюдаемость
+
+Используй для изменений поисковых метаданных, структурированных данных или
+телеметрии. Изолированная стилизация cookie banner не требует проверки всего SEO.
+Карта связей — [architecture.md](../../architecture.md), известный долг —
+[backlog](../../audit/backlog.md).
+
+## Найти действующий путь
+
+- `src/shared/utils/seo.ts`: серверные metadata и normalizeImageUrl; генераторы
+  catalog/cart/favorites уже существуют, но не подключены к этим маршрутам.
+- `src/shared/utils/structuredDataUtils.ts`: категория/товар;
+  `structuredData.ts`: главная/статьи; клиентский `StructuredData.tsx`: Breadcrumbs
+  и избранное. Не добавляй четвёртый параллельный генератор.
+- `SEOHead.tsx` меняет DOM после mount; это не замена Metadata API и raw HTML.
+- sitemap, robots, ссылки UI и canonical должны использовать одни публичные URL.
+
+## Метаданные и JSON-LD
+
+Проверяй исходный HTTP HTML: title, description, canonical, robots, Open Graph,
+JSON-LD. Клиентский DOM может скрывать отсутствие серверного результата.
+Для private cart/favorites noindex нужно проверять отдельно от robots.txt.
+
+Данные backend попадают в JSON-LD. Корректный JSON не гарантирует безопасное
+встраивание в HTML script: текущие StructuredData renderers используют сырой
+JSON.stringify. При работе с ними учти A-09 и официальные рекомендации по
+[JSON-LD](https://nextjs.org/docs/app/guides/json-ld).
+
+У metadata и видимого товара должны совпадать slug, price, currency, наличие,
+изображение. Проверяй string URL и StaticImageData; type assertion не преобразует
+изображение в строку. Убедись, что локальный ресурс существует, а внешний адрес
+не содержит внутренний Docker hostname.
+
+Sitemap сейчас загружает максимум 5000 товаров категории одним запросом и
+выбрасывает записи без slug. При изменении ассортимента проверь полноту и отсутствие
+несуществующих `/help` и `/articles/[slug]`. Не полагайся на комментарий о CDN:
+он не является настройкой deployed cache.
+
+## Аналитика и Web Vitals
+
+Сверяй constants, provider, `.env.example`, Dockerfile и workflow. Публичная
+конфигурация встраивается при build, GA_API_SECRET должен оставаться серверным.
+`NEXT_PUBLIC_ANALYTICS_REQUIRE_CONSENT` сейчас не читается, notice только
+информационный. Не обещай, что этот флаг блокирует загрузку скриптов (A-08).
+
+У `WEB_VITALS_CONFIG.enabled` сейчас production OR env=true: env=false не отключает
+production. Reporter отправляет `/api/web-vitals`; проверь production proxy до
+изменения Next handler. Handler должен принимать значение 0, валидировать поля,
+проверять credentials/ответ GA, иметь ограничение времени. Изолированная проверка
+использует mock fetch и не отправляет метрики наружу (A-07).
+
+Для tracking проверь момент готовности и быстрые действия до lazyOnload. Функция
+trackPageView существует, но router listener её не вызывает. Избранное и два
+поиска также не используют все готовые tracking-функции (A-21). Не обещай полноту
+событий без проверки route transitions, повторного mount и ошибок скриптов.
+
+## Приёмка
+
+Raw HTML при первом запросе и переходах; 404 отдельно от 503; безопасные JSON-LD
+строки; доступные OG/images; sitemap без битых адресов; metadata private страниц;
+analytics on/off, отсутствие ID, задержанная загрузка; одна ожидаемая запись
+page/product/purchase; Vitals 0/некорректный ввод и недоступный collector.
+Выполни lint/typecheck/build для затронутых серверных страниц. LCP/INP/CLS оценивай
+измерением в подготовленной среде; цифры из комментариев не являются baseline.

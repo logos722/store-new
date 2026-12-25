@@ -1,0 +1,180 @@
+# Архитектура и глобальные связи
+
+Срез: 2026-12-25, commit `42d93bc`. Это описание текущего устройства;
+предлагаемые исправления находятся в [backlog](audit/backlog.md).
+
+## Масштаб и границы
+
+Один frontend-пакет, без монорепозитория: 210 файлов в `src`, из них 142 TS/TSX и
+60 CSS/SCSS. Заявлены Next.js 15.5.29, React 18.3.1, React Query 5, Zustand 5.
+Backend Express, база данных, reverse proxy и основной runbook находятся вне
+репозитория. Добавление сложной системы генераторов или отдельного набора правил
+для каждого компонента этому масштабу не требуется.
+
+| Слой | Ответственность и важные зависимости |
+| --- | --- |
+| `src/app` | Страницы, layouts, metadata, sitemap/robots и локальные HTTP handlers |
+| `src/components` | Header/Footer, sliderMain, ClientProviders, WebVitalsReporter |
+| `src/shared/components` | Карточки, корзина, OrderModal, фильтры, SEO, InfoPageLayout, UI |
+| `src/shared/api` | Категории для браузера; серверная загрузка витрин |
+| `src/app/api/*.ts` | Смешение клиентского auth helper, DTO и старых mock-функций; не отдельные HTTP endpoints |
+| `src/context` | Аналитика, авторизация, auth-модалка, индикатор переходов |
+| `src/stores` | Корзина и избранное с persist; общий store фильтров без persist |
+| `src/types`, `src/constants` | DTO и доменные типы, каталоги, feature flags, контент, настройки SEO/телеметрии |
+| `src/styles`, `src/utils` | Общие SCSS-переменные; глобальный custom image loader |
+
+## Дерево провайдеров
+
+```mermaid
+flowchart TD
+  Layout[RootLayout: metadata и шрифт] --> Analytics[AnalyticsProvider и cookie notice]
+  Analytics --> Vitals[WebVitalsReporter]
+  Analytics --> Query[ClientProviders: QueryClientProvider]
+  Query --> Auth[AuthProvider]
+  Auth --> Modal[AuthModalProvider и AuthModal]
+  Modal --> Nav[NavProgressProvider и RouteListener]
+  Nav --> Shell[Header + main children + Footer + MobileBottomNavigation]
+  Query --> Tools[ReactQueryDevtools + ToastContainer]
+```
+
+QueryClient создаётся на уровне модуля с `staleTime=5 минут`, `retry=2`.
+AuthProvider и AuthModalProvider подключены даже при выключенной кнопке входа.
+AnalyticsProvider охватывает все страницы; хуки отслеживания требуют этот контекст.
+Внешний Vitals reporter не использует consent-состояние аналитики.
+
+`LinkTrack` запускает NavProgress; RouteListener останавливает его при изменении
+pathname/search params. Обычный Next Link и router.push этот запуск не используют.
+Клик по тому же адресу может запустить overlay без изменения URL (A-18).
+
+## Загрузка данных и границы окружений
+
+```mermaid
+flowchart LR
+  Browser[Browser] -->|same-origin /api| Proxy{Маршрутизация}
+  Proxy -->|локально| Handlers[Next route.ts]
+  Proxy -->|production по DEPLOYMENT.md| Express[Внешний Express backend]
+  Handlers -->|API_BASE_URL| Express
+  Server[Next SSR: страницы и metadata] -->|getApiUrl: API_BASE_URL| Express
+  Server -->|initialData / product props| Browser
+  Browser -->|изображения /images| Proxy
+```
+
+Production-маршрутизация известна из `DEPLOYMENT.md`, конфигурация Nginx здесь
+отсутствует. Особенно важно проверить судьбу `/api/web-vitals`: при общем proxy
+этот запрос может вообще не попасть в Next handler (A-07).
+
+| Поток | Источники и потребители |
+| --- | --- |
+| Главная | `fetchHomePageShowcases` → `fetchAllCatalogShowcases` → backend `/api/catalog/{UUID}` → CatalogShowcaseList → карточки |
+| Категория | `CatalogId[slug]` → серверный getCategoryProducts → metadata/JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts |
+| Фильтры | ProductFilters + сортировка → useFilterStore → snapshot `debounced` через 300 ms → query key → `/api/catalog/{UUID}` с повторяемым `categories` |
+| Пагинация | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products` |
+| Категории фильтра | fetchCategories → `/api/categories` → `useQuery(['categories'])`; один источник для обоих вариантов панели |
+| Поиск | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в локальном массиве PVC |
+| Товар | getProduct → backend `/api/product/{id или slug}` → metadata + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии |
+| Изображения | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl |
+| Sitemap | CatalogInfo → backend, по одному запросу категории с limit=5000 → только товары со slug → дедупликация по id |
+
+Серверные getProduct/getCategoryProducts вызываются из metadata и страницы.
+Не считать их автоматически одним backend-запросом: в локальном smoke для обычного
+товара наблюдались два обращения. Это измерение Next 14, не доказательство
+поведения зафиксированного Next 15 (A-19).
+
+### Кэширование
+
+| Место | Что записано в коде | Ограничение |
+| --- | --- | --- |
+| `/`, sitemap | `force-dynamic`; у главной также `revalidate=3600` | Комментарии про ISR не гарантируют фактический cache hit |
+| Витрины | `fetch(..., next: { revalidate: 3600 })` | Нужно проверить совместно с dynamic сегмента на целевой версии |
+| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'` | Данные запрашиваются заново; большинство запросов без явного таймаута |
+| Категории proxy | AbortController 10 s; при исключении 200 и пустой массив | Сбой скрывается от React Query и пользователя |
+| Sitemap fetch | revalidate 3600 + AbortController 30 s | Полнота выше 5000 товаров не реализована, CDN-конфигурации здесь нет |
+| React Query | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать |
+
+## Состояние магазина и заказ
+
+```mermaid
+flowchart LR
+  Cards[Grid/List/Product] --> Qty[QuantityToggleButton]
+  Qty --> Cart[useCartStore]
+  Cards --> Fav[useFavoritesStore]
+  Cart <-->|cart-storage| LS[localStorage]
+  Fav <-->|favorites-storage| LS
+  Cart --> Views[Header Cart + CartPage + Mobile badges]
+  Fav --> Favs[FavoritesPage + heart + badges]
+  Views --> Form[OrderModal: валидация и нормализация]
+  Form --> Submit[CartPage: payload и isSubmitting]
+  Submit --> API[POST /api/orders]
+  API --> Success[trackPurchase + clearCart + уведомление + redirect]
+```
+
+Корзина хранит снимки полных товаров с количеством. Избранное хранит одновременно
+`products` и `ids`. Цены и остатки не обновляются из backend перед оформлением на
+стороне этого frontend. Пересчёт и идемпотентность backend требуют внешней проверки.
+OrderModal проверяет имя/email/телефон/город/согласие, CartPage отправляет
+`{items,total,totalPrice,customerInfo}`. Локальный proxy пересылает payload без
+валидации. После любого успешного JSON-ответа CartPage очищает корзину, а при
+отсутствии orderId создаёт локальный номер (A-04).
+
+## SEO, контент и телеметрия
+
+- Основные серверные metadata: `shared/utils/seo.ts`; категория/товар используют
+  `structuredDataUtils.ts`. Главная/статьи используют класс из `structuredData.ts`.
+- Breadcrumbs и избранное используют третий генератор из клиентского
+  `StructuredData.tsx`. `/catalog` и `/favorites` частично полагаются на SEOHead с
+  DOM-эффектом; для них уже есть неиспользуемые серверные генераторы metadata.
+- Информационные страницы берут sections из `FOOTER_PAGES` и используют
+  InfoPageLayout; metadata читают `SEO_META`. Формы внутри layout не отправляют
+  сообщение в сервис (A-03). Карта загружается внешним Yandex Maps script.
+- AnalyticsProvider загружает Метрику/GA через next/script при наличии config;
+  cookie notice лишь подтверждает показ. `NEXT_PUBLIC_ANALYTICS_REQUIRE_CONSENT`
+  объявлен в окружении, но не управляет этим кодом (A-08).
+- useAnalyticsTracking оборачивает ecommerce/UI events; не все события подключены
+  к UI. RouteListener управляет только навигационным overlay, не page views.
+- WebVitalsReporter динамически импортирует web-vitals, отправляет beacon/fetch
+  на `/api/web-vitals`; Next handler пересылает в GA Measurement Protocol.
+  SQL-примеры в старых docs не означают, что база метрик реализована.
+
+## Полная поверхность маршрутов
+
+| Группа | Маршруты |
+| --- | --- |
+| Магазин | `/`, `/catalog`, `/catalog/[category]`, `/product/[id]`, `/cart`, `/favorites` |
+| Компания | `/about`, `/team`, `/careers`, `/news`, `/partners` |
+| Поддержка/контакты | `/faq`, `/support`, `/contact`, `/feedback`, `/location` |
+| Условия/контент | `/shipping`, `/returns`, `/privacy`, `/articles` |
+| Служебные | `/health`, `/robots.txt`, `/sitemap.xml`, not-found |
+| Next API GET | `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals` |
+| Next API POST | `/api/orders`, `/api/web-vitals` |
+| Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |
+| Ссылки без реализации | `/articles/[slug]`, `/help`, `/search?q=...` в SearchAction |
+
+## Связность и точки изменения
+
+Статический граф построен TypeScript AST и разрешением alias из tsconfig: 142
+модуля, 31 framework entrypoint, 518 import/export/dynamic-import деклараций.
+Граф включает type imports и reexports: достижимость файла не означает рендер
+компонента, недостижимость не доказывает бесполезность.
+
+Общий barrel `shared/components/index.ts` реэкспортирует 20 модулей. Подтверждены
+runtime-циклы через `InfoPageLayout → barrel → InfoPageLayout`, а также через
+`CatalogPage → Catalog → GridProductCard → LinkTrack → NavProgress → barrel`.
+В отличие от них обратный импорт `Category` из RecursiveCategory стирается при
+транспиляции: это типовая связь, не runtime-цикл (A-17).
+
+Для изменения категории сверяй одновременно CatalogId/CatalogInfo, header search,
+дерево dropdown, URL страницы, product.groupId, metadata и sitemap. Для изменения
+Product проверяй обе карточки, product client, persisted stores, order payload,
+поиск и JSON-LD. Для конфигурации — `.env.example`, Dockerfile, workflow,
+constants и внешнюю production-маршрутизацию. Эти связи отражены в трёх
+[skills](../AGENTS.md).
+
+## Сборка и выпуск
+
+GitHub Actions: npm ci → production npm audit → lint → build → typecheck → Docker
+build и liveness `/health`. Затем публикуется GHCR-образ, deploy использует digest,
+SSH с проверкой host key, production Environment. Docker собирает standalone,
+runner работает от `node`. `/health` проверяет только живость процесса.
+Полноценная проверка API/заказов в workflow отсутствует; полный dev audit не входит
+в gate. Реальные secrets, наличие Variables, состояние сервера и ротация старого
+ключа из замечания DEPLOYMENT здесь не проверены.
