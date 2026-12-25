@@ -3,6 +3,22 @@
 Интернет-магазин «Гелион»: Next.js App Router, React, TypeScript, SCSS Modules,
 React Query и Zustand. Backend Express находится в другом репозитории.
 
+## Локальный backend
+
+В текущей среде checkout backend находится в `C:\store-new-backNode`; чтение
+проверено. При работе с API сверяй frontend с фактическим кодом этого checkout:
+`app.js` подключает маршруты из `routes/`, обработчики находятся в `controllers/`,
+модели — в `models/`. Директории `src/` в backend нет.
+
+Инфраструктура и runbook находятся в `deploy/`, включая `deploy/RUNBOOK.md`,
+`deploy/compose.yml` и `deploy/nginx/`. Команды backend из package.json:
+`npm run check`, `npm test`; запуск — `npm run dev` или `npm start`.
+Перед запуском проверь требования среды и зависимости тестов.
+
+При необходимости прочитай действующие инструкции backend, если они появятся.
+Право чтения не означает право записи: при изменении backend проверь разрешения
+текущей сессии. Путь является локальной настройкой, на другой машине уточни checkout.
+
 ## Перед изменениями
 
 - Прочитай [проектные правила](.agents/rules/project.md).
