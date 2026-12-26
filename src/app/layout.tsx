@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Montserrat } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.scss';
 import { Footer, Header } from '../components';
 import styles from './layout.module.scss';
@@ -10,26 +10,14 @@ import { ANALYTICS_CONFIG } from '@/constants/analytics';
 import { WebVitalsReporter } from '@/components/webVitals/WebVitalsReporter';
 import { WEB_VITALS_CONFIG } from '@/constants/webVitals';
 
-/**
- * ОПТИМИЗАЦИЯ ШРИФТОВ
- *
- * 🎯 Стратегия загрузки:
- * - display: 'swap' - показывает fallback шрифт до загрузки Montserrat (улучшает FCP)
- * - preload: true - Next.js автоматически добавляет <link rel="preload">
- * - adjustFontFallback: true - минимизирует layout shift при загрузке шрифта
- *
- * 📊 Размер загрузки (приблизительно):
- * - 400: ~30KB, 500: ~32KB, 600: ~33KB, 700: ~35KB
- * - Всего: ~130KB (с сжатием gzip ~40-50KB)
- *
- * ⚡ Оптимизация: все 4 веса активно используются в проекте (проверено grep)
- */
-const montserrat = Montserrat({
-  subsets: ['cyrillic', 'latin'],
-  weight: ['400', '500', '600', '700'],
+// Bundled Montserrat keeps production builds independent of Google Fonts.
+const montserrat = localFont({
+  src: './fonts/Montserrat-Variable.ttf',
+  weight: '100 900',
+  style: 'normal',
   display: 'swap',
   preload: true,
-  adjustFontFallback: true,
+  adjustFontFallback: 'Arial',
   fallback: [
     'system-ui',
     '-apple-system',

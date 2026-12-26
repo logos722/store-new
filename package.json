@@ -15,7 +15,12 @@
     "lighthouse:mobile": "lighthouse http://localhost:3000 --view",
     "typecheck": "tsc --noEmit",
     "smoke:product": "node scripts/smoke-product.mjs",
-    "check:environment": "node scripts/check-environment.mjs"
+    "check:environment": "node scripts/check-environment.mjs",
+    "format:check": "node scripts/check-format.mjs",
+    "test": "node --test scripts/commit-guard.test.mjs && npm run smoke:product",
+    "validate": "node scripts/validate.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.72.1",
