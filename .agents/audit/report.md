@@ -328,3 +328,18 @@ DTO сверялся с `C:/store-new-backNode/controllers/product.controller.js
 Ограничения этой повторной проверки: HTTP SSR, без браузерной проверки гидратации,
 реального backend/production и Docker. Успешная локальная сборка подтверждает
 Node 24 / Next 15, но не прохождение контейнерного CI gate.
+
+### Исправление сборки CI — 2026-12-26
+
+В job `160169516931` (run `51809043622`) Node 24.22.2 и проверка зависимостей
+прошли. Build упал в Google Fonts loader Next 15.5.29: извлечение расширения
+URL регулярным выражением вернуло null (`loader.js:122`). Локальная успешная
+сборка не гарантировала повторяемость ответа внешнего Google Fonts API в CI.
+
+Montserrat теперь загружается через `next/font/local` из `src/app/fonts`.
+Неизменённый variable TTF из google/fonts, OFL и сведения об источнике включены
+в репозиторий. Сохраняются swap/preload и CSS variable. Сборка больше не обращается
+к Google Fonts за шрифтом. Локально на Node 24.22.2 / Next 15.5.29 прошли build,
+lint, typecheck и все 9 product smoke fixtures. Удалённый CI не перезапускался.
+Предупреждение о Node 20 относится к runtime закреплённых Actions v4 и не является
+причиной данного падения; версии Actions в этом исправлении не менялись.

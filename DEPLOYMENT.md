@@ -6,6 +6,7 @@ The server infrastructure and full Russian runbook live in the backend repositor
 - After `npm ci`, run `npm run check:environment` to verify the exact Node version and every direct installed dependency against the lockfile. `npm ls --depth=0` must also report no missing, invalid or extraneous dependencies.
 - After building, run `npm run smoke:product`. It starts a production Next process and a local fixture backend on temporary loopback ports, checks `/health` and product rendering/metadata/breadcrumbs, and stops both processes. No live backend or real orders are used.
 - Docker creates Next.js standalone output and runs `node server.js` as user `node`. A live backend is not required at build time.
+- Montserrat is bundled under `src/app/fonts` with its OFL license and loaded through `next/font/local`; builds do not download Google Fonts.
 - Public `NEXT_PUBLIC_*` values are Docker build arguments, never secrets. Change them by rebuilding the image. The workflow exposes analytics IDs as repository Variables, disabled by default.
 - `API_BASE_URL` is server runtime configuration (`http://backend:5000` in Compose). It is not exported through next.config. Browsers use same-origin `/api/...`.
 - Nginx routes `/api/` and `/images/` to Express. Existing Next route handlers remain useful for local frontend development, where `API_BASE_URL=http://localhost:5000`. Local auth/images need an equivalent reverse proxy.
