@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
-// @ts-expect-error — SCSS modules are handled by Next.js; the local TS environment may lack the declaration.
 import './globals.scss';
 import { Footer, Header } from '../components';
 import styles from './layout.module.scss';

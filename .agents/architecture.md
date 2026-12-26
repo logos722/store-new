@@ -183,3 +183,5 @@ runner работает от `node`. `/health` проверяет только �
 Полноценная проверка API/заказов в workflow отсутствует; полный dev audit не входит
 в gate. Реальные secrets, наличие Variables, состояние сервера и ротация старого
 ключа из замечания DEPLOYMENT здесь не проверены.
+
+Pre-commit и CI используют npm run validate; подробности: [guard](commit-guard.md).
