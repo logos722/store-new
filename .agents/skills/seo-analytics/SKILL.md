@@ -27,8 +27,10 @@ JSON-LD. Клиентский DOM может скрывать отсутстви
 Для private cart/favorites noindex нужно проверять отдельно от robots.txt.
 
 Данные backend попадают в JSON-LD. Корректный JSON не гарантирует безопасное
-встраивание в HTML script: текущие StructuredData renderers используют сырой
-JSON.stringify. При работе с ними учти A-09 и официальные рекомендации по
+встраивание в HTML script: оба StructuredData renderer и generateJSONLD используют
+общую serializeJsonLd, экранирующую < как JSON Unicode escape. DOM textContent
+в SEOHead остаётся отдельным контекстом. Регрессия: scripts/json-ld.test.mjs
+и product smoke с опасным описанием из fixture backend. Учитывай рекомендации по
 [JSON-LD](https://nextjs.org/docs/app/guides/json-ld).
 
 У metadata и видимого товара должны совпадать slug, price, currency, наличие,

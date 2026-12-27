@@ -21,6 +21,7 @@ const steps = [
     ['--noEmit', '--incremental', 'false'],
   ],
   ['guard tests', null, ['--test', 'scripts/commit-guard.test.mjs']],
+  ['JSON-LD regression tests', null, ['--test', 'scripts/json-ld.test.mjs']],
   ['product smoke tests', 'scripts/smoke-product.mjs', []],
 ];
 for (const [label, script, args] of steps) {

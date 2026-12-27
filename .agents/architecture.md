@@ -123,6 +123,10 @@ OrderModal проверяет имя/email/телефон/город/согла�
 
 ## SEO, контент и телеметрия
 
+JSON-LD HTML-renderers ServerStructuredData/StructuredData и generateJSONLD
+используют общую shared/utils/serializeJsonLd.ts (экранирование <). Генераторы
+Schema.org остаются прежними; SEOHead записывает JSON через DOM textContent.
+
 - Основные серверные metadata: `shared/utils/seo.ts`; категория/товар используют
   `structuredDataUtils.ts`. Главная/статьи используют класс из `structuredData.ts`.
 - Breadcrumbs и избранное используют третий генератор из клиентского
