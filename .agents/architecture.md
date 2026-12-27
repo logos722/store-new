@@ -181,7 +181,11 @@ build и liveness `/health`. Затем публикуется GHCR-образ, 
 SSH с проверкой host key, production Environment. Docker собирает standalone,
 runner работает от `node`. `/health` проверяет только живость процесса.
 Полноценная проверка API/заказов в workflow отсутствует; полный dev audit не входит
-в gate. Реальные secrets, наличие Variables, состояние сервера и ротация старого
+в исходный gate. После A-12 CI дополнительно выполняет полный npm audit
+с порогом high (включая dev/build), а optimizeCss использует npm alias
+critters → beasties@0.5.7. Babel parser/core как прямые неиспользуемые зависимости
+удалены; minimatch больше не принуждается к несовместимой общей major-версии.
+Подробности: [tooling audit](tooling-audit.md). Реальные secrets, наличие Variables, состояние сервера и ротация старого
 ключа из замечания DEPLOYMENT здесь не проверены.
 
 Pre-commit и CI используют npm run validate; подробности: [guard](commit-guard.md).

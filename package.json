@@ -20,7 +20,8 @@
     "test": "node --test scripts/commit-guard.test.mjs && npm run smoke:product",
     "validate": "node scripts/validate.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
-    "prepare": "node scripts/install-hooks.mjs"
+    "prepare": "node scripts/install-hooks.mjs",
+    "audit:all": "npm audit --audit-level=high"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.72.1",
@@ -37,15 +38,13 @@
     "zustand": "^5.0.6"
   },
   "devDependencies": {
-    "@babel/core": "^7.24.8",
-    "@babel/eslint-parser": "^7.24.8",
     "@tanstack/react-query-devtools": "^5.72.1",
     "@types/node": "^20.14.10",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@typescript-eslint/eslint-plugin": "^7.16.0",
     "@typescript-eslint/parser": "^7.16.0",
-    "critters": "^0.0.25",
+    "critters": "npm:beasties@0.5.7",
     "eslint": "^8.57.0",
     "eslint-config-next": "15.5.29",
     "eslint-config-prettier": "^9.1.0",
@@ -61,7 +60,6 @@
     "node": ">=24 <25"
   },
   "overrides": {
-    "postcss": "8.5.32",
-    "minimatch": "11.0.4"
+    "postcss": "8.5.32"
   }
 }
