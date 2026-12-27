@@ -6,7 +6,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 // Run after npm run build. All API traffic stays on this local fixture.
 const fixtures = {
-  known: { groupId: '936a16d1-79a7-11e6-ab15-d017c2d57ada' },
+  known: {
+    groupId: '936a16d1-79a7-11e6-ab15-d017c2d57ada',
+    description: '</script><script>alert("json-ld-fixture")</script>',
+  },
   missing: {},
   unknown: { groupId: 'unknown' },
   null: { groupId: null },
@@ -140,6 +143,10 @@ try {
       .map(match => JSON.parse(match[1]))
       .find(schema => schema['@type'] === 'Product');
     assert.equal(productSchema?.name, `Fixture ${id}`);
+    if (id === 'known') {
+      assert.equal(productSchema.description, fixtures.known.description);
+      assert.ok(!html.includes('<script>alert("json-ld-fixture")</script>'));
+    }
     assert.ok(html.includes(`<title>Fixture ${id}`), `${id}: metadata missing`);
     console.log(`PASS ${id}: product, metadata, JSON-LD and breadcrumbs`);
   }

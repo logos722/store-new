@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { serializeJsonLd } from '../../utils/serializeJsonLd';
 
 /**
  * Серверный компонент для вставки структурированных данных JSON-LD
@@ -24,7 +25,7 @@ const ServerStructuredData: React.FC<ServerStructuredDataProps> = ({
           key={index}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(item),
+            __html: serializeJsonLd(item),
           }}
         />
       ))}
