@@ -1,6 +1,7 @@
 'use client';
 
 import { Product } from '@/types/product';
+import { serializeJsonLd } from '../../utils/serializeJsonLd';
 
 /**
  * Типы структурированных данных для Schema.org
@@ -271,7 +272,7 @@ const StructuredData: React.FC<StructuredDataProps> = ({ data }) => {
           key={index}
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(item),
+            __html: serializeJsonLd(item),
           }}
         />
       ))}

@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { Product } from '@/types/product';
+import { serializeJsonLd } from './serializeJsonLd';
 
 /**
  * Утилиты для генерации SEO метаданных с использованием нового Metadata API Next.js 13+
@@ -324,7 +325,7 @@ export function generateArticlesMetadata(): Metadata {
  * Утилита для генерации JSON-LD структурированных данных
  */
 export function generateJSONLD(data: object): string {
-  return JSON.stringify(data, null, 0);
+  return serializeJsonLd(data);
 }
 
 /**

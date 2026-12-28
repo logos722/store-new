@@ -22,6 +22,7 @@ const steps = [
   ],
   ['guard tests', null, ['--test', 'scripts/commit-guard.test.mjs']],
   ['order regression tests', null, ['--test', 'scripts/order.test.mjs']],
+  ['JSON-LD regression tests', null, ['--test', 'scripts/json-ld.test.mjs']],
   ['product smoke tests', 'scripts/smoke-product.mjs', []],
   ['checkout/contact smoke tests', 'scripts/smoke-checkout.mjs', []],
 ];
