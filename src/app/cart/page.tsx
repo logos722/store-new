@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Container from '@/shared/components/container/Container';
 import CartItem from '@/shared/components/cart/CartItem';
@@ -8,24 +8,17 @@ import styles from './CartPage.module.scss';
 import Link from 'next/link';
 import { OrderFormData } from '@/types/order';
 import { useCartStore } from '@/stores/useCartStore';
-import { Product } from '@/types/product';
+import {
+  createBrowserOrderSubmitter,
+  PENDING_ORDER_KEY,
+  UNCONFIRMED_ORDER_MESSAGE,
+} from '@/shared/api/submitOrder';
+import { COMPANY_INFO } from '@/constants/footerPages';
 import {
   useCartTracking,
   useOrderTracking,
 } from '@/hooks/useAnalyticsTracking';
 import { useNotification } from '@/hooks/useNotification';
-interface OrderPayload {
-  items: Array<Product>;
-  total: number;
-  totalPrice: number;
-  customerInfo: {
-    email: string;
-    name: string;
-    phone: string;
-    city: string;
-    comment?: string;
-  };
-}
 
 /**
  * Страница корзины
@@ -39,7 +32,6 @@ const CartPage = () => {
   const notification = useNotification();
 
   const cartItems = useCartStore(s => s.getCart());
-  const totalItems = useCartStore(s => s.totalItems());
   const totalPrice = useCartStore(s => s.totalPrice());
   const updateQuantity = useCartStore(s => s.updateQuantity);
   const removeItem = useCartStore(s => s.removeItem);
@@ -47,6 +39,25 @@ const CartPage = () => {
 
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const submittingRef = useRef(false);
+  const submitterRef = useRef<ReturnType<
+    typeof createBrowserOrderSubmitter
+  > | null>(null);
+
+  useEffect(() => {
+    const showPending = () => {
+      try {
+        if (window.localStorage.getItem(PENDING_ORDER_KEY))
+          setOrderError(UNCONFIRMED_ORDER_MESSAGE);
+      } catch {
+        /* Submission handles unavailable storage before making a request. */
+      }
+    };
+    showPending();
+    window.addEventListener('storage', showPending);
+    return () => window.removeEventListener('storage', showPending);
+  }, []);
 
   // Аналитика
   const { trackBeginCheckout } = useCartTracking();
@@ -68,63 +79,46 @@ const CartPage = () => {
    */
   const handleOrderSubmit = async (formData: OrderFormData) => {
     // Предотвращаем повторную отправку
-    if (isSubmitting) return;
+    if (submittingRef.current) return;
 
+    submittingRef.current = true;
     setIsSubmitting(true);
-
-    const payload: OrderPayload = {
-      items: cartItems,
-      total: totalItems,
-      totalPrice: totalPrice,
-      customerInfo: formData,
-    };
+    setOrderError('');
 
     try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      // Обработка HTTP ошибок
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(
-          errorData.message || `Ошибка сервера: ${response.status}`,
-        );
-      }
-
-      const result = await response.json();
-      const orderId = result.orderId || `order_${Date.now()}`;
-
-      // Отслеживаем успешную покупку в аналитике
-      trackPurchase(orderId, cartItems, {
-        currency: 'RUB',
-      });
-
-      // Очищаем корзину
-      clearCart();
-
-      // Закрываем модалку
-      setIsOrderModalOpen(false);
-
-      // Показываем успешное уведомление
-      notification.success(
-        `Заказ №${orderId} успешно оформлен! Мы свяжемся с вами в ближайшее время.`,
+      submitterRef.current ??= createBrowserOrderSubmitter();
+      await submitterRef.current(
+        { items: cartItems, customerInfo: formData },
+        ({ orderId, notificationWarning, items, total }) => {
+          clearCart();
+          trackPurchase(
+            orderId,
+            items.map(item => ({
+              ...item,
+              description: '',
+              category: '',
+              stock: item.stock ?? 0,
+            })),
+            { currency: 'RUB', totalValue: total },
+          );
+          setIsOrderModalOpen(false);
+          notification.success(
+            `Заказ №${orderId} принят на сумму ${total} ₽. Наличие подтвердит менеджер.${notificationWarning ? ' Уведомление будет отправлено повторно; заказ сохранён.' : ''}`,
+          );
+        },
       );
-
       router.push('/');
     } catch (err) {
-      console.error('Error submitting order:', err);
-
       // Показываем уведомление об ошибке
       const errorMessage =
         err instanceof Error
           ? err.message
           : 'Не удалось оформить заказ. Пожалуйста, попробуйте снова.';
 
+      setOrderError(errorMessage);
       notification.error(errorMessage);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -162,9 +156,10 @@ const CartPage = () => {
                 </span>
               </div>
               <div className={styles.summaryItem}>
-                <span>Итого:</span>
+                <span>Предварительная сумма:</span>
                 <span className={styles.total}>{totalPrice} ₽</span>
               </div>
+              <p>Окончательную сумму и наличие подтвердит менеджер.</p>
               <button
                 className={styles.checkoutButton}
                 onClick={handleCheckoutClick}
@@ -181,7 +176,18 @@ const CartPage = () => {
         onClose={() => !isSubmitting && setIsOrderModalOpen(false)}
         onSubmit={handleOrderSubmit}
         isSubmitting={isSubmitting}
+        submissionError={orderError}
       />
+      {orderError && !isOrderModalOpen && (
+        <p role="alert">
+          {orderError}{' '}
+          <a
+            href={`tel:${COMPANY_INFO.contact.phones[0].replace(/[^+\d]/g, '')}`}
+          >
+            Позвонить менеджеру
+          </a>
+        </p>
+      )}
     </Container>
   );
 };

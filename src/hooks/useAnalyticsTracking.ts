@@ -260,6 +260,7 @@ export function useOrderTracking() {
         tax?: number;
         shipping?: number;
         currency?: string;
+        totalValue?: number;
       },
     ) => {
       if (!orderId) {
@@ -273,10 +274,9 @@ export function useOrderTracking() {
       }
 
       try {
-        const totalValue = items.reduce(
-          (sum, item) => sum + item.price * item.quantity,
-          0,
-        );
+        const totalValue =
+          options?.totalValue ??
+          items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
         analytics.trackPurchase({
           orderId,

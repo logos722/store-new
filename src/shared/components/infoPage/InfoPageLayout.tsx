@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
 import Link from 'next/link';
-import { Container } from '@/shared/components';
+import Container from '@/shared/components/container/Container';
+import { COMPANY_INFO } from '@/constants/footerPages';
 import styles from './InfoPageLayout.module.scss';
 import BackButton from '../backButton/BackButton';
 import YandexMap from '../yandexMap/YandexMap';
@@ -50,8 +51,7 @@ export interface InfoPageLayoutProps {
   sections: readonly PageSection[];
   cta?: string;
   ctaLink?: string;
-  includeContactForm?: boolean;
-  includeFeedbackForm?: boolean;
+  includeContactOptions?: boolean;
   includeMap?: boolean;
   /** Координаты для карты [широта, долгота] */
   mapCenter?: [number, number];
@@ -61,7 +61,6 @@ export interface InfoPageLayoutProps {
   mapOrganizationName?: string;
   /** Уровень зума карты */
   mapZoom?: number;
-  formFields?: readonly string[];
   children?: ReactNode;
 }
 
@@ -71,7 +70,7 @@ export interface InfoPageLayoutProps {
  * Особенности:
  * - Единообразный дизайн для всех информационных страниц
  * - Гибкая структура с различными типами секций
- * - Поддержка форм обратной связи
+ * - Прямые контакты для обратной связи
  * - Адаптивный дизайн
  * - Оптимизация для SEO
  */
@@ -80,14 +79,12 @@ const InfoPageLayout: React.FC<InfoPageLayoutProps> = ({
   sections,
   cta,
   ctaLink,
-  includeContactForm = false,
-  includeFeedbackForm = false,
+  includeContactOptions = false,
   includeMap = false,
   mapCenter,
   mapAddress,
   mapOrganizationName,
   mapZoom,
-  formFields = [],
   children,
 }) => {
   /**
@@ -370,41 +367,32 @@ const InfoPageLayout: React.FC<InfoPageLayoutProps> = ({
             </div>
           )}
 
-          {/* Форма обратной связи */}
-          {(includeContactForm || includeFeedbackForm) && (
-            <div className={styles.formSection}>
-              <form className={styles.form}>
-                {formFields.map(field => (
-                  <div key={field} className={styles.formGroup}>
-                    <label
-                      htmlFor={field.toLowerCase()}
-                      className={styles.label}
-                    >
-                      {field}
-                    </label>
-                    {field === 'Сообщение' ? (
-                      <textarea
-                        id={field.toLowerCase()}
-                        name={field.toLowerCase()}
-                        className={styles.textarea}
-                        rows={5}
-                        required
-                      />
-                    ) : (
-                      <input
-                        type={field.includes('Email') ? 'email' : 'text'}
-                        id={field.toLowerCase()}
-                        name={field.toLowerCase()}
-                        className={styles.input}
-                        required
-                      />
-                    )}
-                  </div>
-                ))}
-                <button type="submit" className={styles.submitButton}>
-                  {cta || 'Отправить'}
-                </button>
-              </form>
+          {/* До подключения сервиса обращений доступны прямые контакты. */}
+          {includeContactOptions && (
+            <div className={styles.contactOptions}>
+              <h2 className={styles.sectionHeading}>Связаться с нами</h2>
+              <p className={styles.sectionContent}>
+                Отправка сообщений на сайте пока недоступна. Напишите нам по
+                электронной почте или позвоните.
+              </p>
+              {COMPANY_INFO.contact.email.map(email => (
+                <a
+                  key={email}
+                  href={`mailto:${email}`}
+                  className={styles.emailLink}
+                >
+                  {email}
+                </a>
+              ))}
+              {COMPANY_INFO.contact.phones.map(phone => (
+                <a
+                  key={phone}
+                  href={`tel:${phone.replace(/[^+\d]/g, '')}`}
+                  className={styles.phoneLink}
+                >
+                  {phone}
+                </a>
+              ))}
             </div>
           )}
 
@@ -412,7 +400,7 @@ const InfoPageLayout: React.FC<InfoPageLayoutProps> = ({
           {children}
 
           {/* CTA кнопка */}
-          {cta && !includeContactForm && !includeFeedbackForm && (
+          {cta && !includeContactOptions && (
             <div className={styles.ctaSection}>
               {ctaLink ? (
                 <Link href={ctaLink} className={styles.ctaButton}>
