@@ -55,7 +55,7 @@ async function getProduct(id: string): Promise<Product> {
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
-  const { id } = await params;
+  const id = decodeURIComponent((await params).id);
   const product = await getProduct(id);
 
   return generateProductMetadata(product);
@@ -66,7 +66,7 @@ export async function generateMetadata({
  * Рендерит структурированные данные и клиентский компонент
  */
 export default async function ProductPage({ params }: PageProps) {
-  const { id } = await params;
+  const id = decodeURIComponent((await params).id);
 
   // Пытаемся получить данные продукта для структурированных данных
   // Если не удается, клиентский компонент сам загрузит данные

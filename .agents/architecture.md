@@ -71,9 +71,9 @@ Production-маршрутизация известна из `DEPLOYMENT.md`, к�
 | Пагинация         | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products`                             |
 | Категории фильтра | fetchCategories → `/api/categories` → `useQuery(['categories'])`; один источник для обоих вариантов панели                                      |
 | Поиск             | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в локальном массиве PVC                                     |
-| Товар             | getProduct → backend `/api/product/{id или slug}` → metadata + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии             |
+| Товар             | декодирование params.id → getProduct → backend `/api/product/{id или slug}` → metadata/canonical + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии |
 | Изображения       | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl                                                               |
-| Sitemap           | CatalogInfo → backend, по одному запросу категории с limit=5000 → только товары со slug → дедупликация по id                                    |
+| Sitemap           | CatalogInfo → backend, все страницы по 500 без фильтров → encodeURIComponent(slug или id) → дедупликация по URL; статические маршруты в sitemap.ts |
 
 Серверные getProduct/getCategoryProducts вызываются из metadata и страницы.
 Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata и UI:
@@ -93,7 +93,7 @@ Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata
 | Витрины                               | `fetch(..., next: { revalidate: 3600 })`                    | Нужно проверить совместно с dynamic сегмента на целевой версии        |
 | Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`                                         | Данные запрашиваются заново; большинство запросов без явного таймаута |
 | Категории proxy                       | AbortController 10 s; при исключении 200 и пустой массив    | Сбой скрывается от React Query и пользователя                         |
-| Sitemap fetch                         | revalidate 3600 + AbortController 30 s                      | Полнота выше 5000 товаров не реализована, CDN-конфигурации здесь нет  |
+| Sitemap fetch                         | no-store + AbortSignal.timeout 30 s на запрос               | Ошибка API/пагинации → HTTP 500 без частичного XML; CDN-кэш не настроен |
 | React Query                           | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать                             |
 
 ## Состояние магазина и заказ
