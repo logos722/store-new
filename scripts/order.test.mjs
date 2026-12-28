@@ -233,3 +233,18 @@ test('storage/lock failure prevents POST; first definitive rejection releases ma
   await assert.rejects(rejected.submit(payload, () => {}));
   assert.equal(rejected.data.size, 0);
 });
+
+test('failed notification still confirms the saved order for POST and lookup', async () => {
+  const failed = { ...server, notification: { status: 'failed' } };
+  for (const status of [200, 201]) {
+    const result = parseOrderConfirmation(failed, status);
+    assert.equal(result.orderId, orderId);
+    assert.equal(result.notificationWarning, true);
+  }
+  const result = await requestOrder(
+    payload,
+    key,
+    async () => new Response(JSON.stringify(failed), { status: 201 }),
+  );
+  assert.equal(result.notification.status, 'failed');
+});

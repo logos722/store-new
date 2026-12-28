@@ -97,7 +97,7 @@ export interface OrderConfirmation {
     stock: number | null;
     availability: 'available' | 'on_request' | 'unknown';
   }[];
-  notification: { status: 'pending' | 'sending' | 'retry' | 'sent' };
+  notification: { status: 'pending' | 'sending' | 'retry' | 'sent' | 'failed' };
 }
 
 /** POST is 201, lookup is 200; both must carry a complete server snapshot. */
@@ -123,7 +123,7 @@ export function parseOrderConfirmation(
     value.items.length > 200 ||
     !record(value.notification) ||
     typeof value.notification.status !== 'string' ||
-    !['pending', 'sending', 'retry', 'sent'].includes(
+    !['pending', 'sending', 'retry', 'sent', 'failed'].includes(
       String(value.notification.status),
     )
   ) {
@@ -190,7 +190,9 @@ export function parseOrderConfirmation(
     throw new Error('Некорректная сумма подтверждённого заказа.');
   return {
     orderId: value.orderId,
-    notificationWarning: value.notification.status === 'retry',
+    notificationWarning: ['retry', 'failed'].includes(
+      value.notification.status,
+    ),
     total: value.total,
     currency: 'RUB',
     items,
