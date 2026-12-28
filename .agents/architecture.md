@@ -11,17 +11,17 @@ Backend Express, база данных, reverse proxy и основной runboo
 репозитория. Добавление сложной системы генераторов или отдельного набора правил
 для каждого компонента этому масштабу не требуется.
 
-| Слой | Ответственность и важные зависимости |
-| --- | --- |
-| `src/app` | Страницы, layouts, metadata, sitemap/robots и локальные HTTP handlers |
-| `src/components` | Header/Footer, sliderMain, ClientProviders, WebVitalsReporter |
-| `src/shared/components` | Карточки, корзина, OrderModal, фильтры, SEO, InfoPageLayout, UI |
-| `src/shared/api` | Категории для браузера; серверная загрузка витрин |
-| `src/app/api/*.ts` | Смешение клиентского auth helper, DTO и старых mock-функций; не отдельные HTTP endpoints |
-| `src/context` | Аналитика, авторизация, auth-модалка, индикатор переходов |
-| `src/stores` | Корзина и избранное с persist; общий store фильтров без persist |
-| `src/types`, `src/constants` | DTO и доменные типы, каталоги, feature flags, контент, настройки SEO/телеметрии |
-| `src/styles`, `src/utils` | Общие SCSS-переменные; глобальный custom image loader |
+| Слой                         | Ответственность и важные зависимости                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/app`                    | Страницы, layouts, metadata, sitemap/robots и локальные HTTP handlers                    |
+| `src/components`             | Header/Footer, sliderMain, ClientProviders, WebVitalsReporter                            |
+| `src/shared/components`      | Карточки, корзина, OrderModal, фильтры, SEO, InfoPageLayout, UI                          |
+| `src/shared/api`             | Категории для браузера; серверная загрузка витрин                                        |
+| `src/app/api/*.ts`           | Смешение клиентского auth helper, DTO и старых mock-функций; не отдельные HTTP endpoints |
+| `src/context`                | Аналитика, авторизация, auth-модалка, индикатор переходов                                |
+| `src/stores`                 | Корзина и избранное с persist; общий store фильтров без persist                          |
+| `src/types`, `src/constants` | DTO и доменные типы, каталоги, feature flags, контент, настройки SEO/телеметрии          |
+| `src/styles`, `src/utils`    | Общие SCSS-переменные; глобальный custom image loader                                    |
 
 ## Дерево провайдеров
 
@@ -63,17 +63,17 @@ Production-маршрутизация известна из `DEPLOYMENT.md`, к�
 отсутствует. Особенно важно проверить судьбу `/api/web-vitals`: при общем proxy
 этот запрос может вообще не попасть в Next handler (A-07).
 
-| Поток | Источники и потребители |
-| --- | --- |
-| Главная | `fetchHomePageShowcases` → `fetchAllCatalogShowcases` → backend `/api/catalog/{UUID}` → CatalogShowcaseList → карточки |
-| Категория | `CatalogId[slug]` → серверный getCategoryProducts → metadata/JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts |
-| Фильтры | ProductFilters + сортировка → useFilterStore → snapshot `debounced` через 300 ms → query key → `/api/catalog/{UUID}` с повторяемым `categories` |
-| Пагинация | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products` |
-| Категории фильтра | fetchCategories → `/api/categories` → `useQuery(['categories'])`; один источник для обоих вариантов панели |
-| Поиск | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в локальном массиве PVC |
-| Товар | getProduct → backend `/api/product/{id или slug}` → metadata + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии |
-| Изображения | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl |
-| Sitemap | CatalogInfo → backend, по одному запросу категории с limit=5000 → только товары со slug → дедупликация по id |
+| Поток             | Источники и потребители                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Главная           | `fetchHomePageShowcases` → `fetchAllCatalogShowcases` → backend `/api/catalog/{UUID}` → CatalogShowcaseList → карточки                          |
+| Категория         | `CatalogId[slug]` → серверный getCategoryProducts → metadata/JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts                 |
+| Фильтры           | ProductFilters + сортировка → useFilterStore → snapshot `debounced` через 300 ms → query key → `/api/catalog/{UUID}` с повторяемым `categories` |
+| Пагинация         | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products`                             |
+| Категории фильтра | fetchCategories → `/api/categories` → `useQuery(['categories'])`; один источник для обоих вариантов панели                                      |
+| Поиск             | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в локальном массиве PVC                                     |
+| Товар             | getProduct → backend `/api/product/{id или slug}` → metadata + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии             |
+| Изображения       | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl                                                               |
+| Sitemap           | CatalogInfo → backend, по одному запросу категории с limit=5000 → только товары со slug → дедупликация по id                                    |
 
 Серверные getProduct/getCategoryProducts вызываются из metadata и страницы.
 Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata и UI:
@@ -87,14 +87,14 @@ Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata
 
 ### Кэширование
 
-| Место | Что записано в коде | Ограничение |
-| --- | --- | --- |
-| `/`, sitemap | `force-dynamic`; у главной также `revalidate=3600` | Комментарии про ISR не гарантируют фактический cache hit |
-| Витрины | `fetch(..., next: { revalidate: 3600 })` | Нужно проверить совместно с dynamic сегмента на целевой версии |
-| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'` | Данные запрашиваются заново; большинство запросов без явного таймаута |
-| Категории proxy | AbortController 10 s; при исключении 200 и пустой массив | Сбой скрывается от React Query и пользователя |
-| Sitemap fetch | revalidate 3600 + AbortController 30 s | Полнота выше 5000 товаров не реализована, CDN-конфигурации здесь нет |
-| React Query | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать |
+| Место                                 | Что записано в коде                                         | Ограничение                                                           |
+| ------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/`, sitemap                          | `force-dynamic`; у главной также `revalidate=3600`          | Комментарии про ISR не гарантируют фактический cache hit              |
+| Витрины                               | `fetch(..., next: { revalidate: 3600 })`                    | Нужно проверить совместно с dynamic сегмента на целевой версии        |
+| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`                                         | Данные запрашиваются заново; большинство запросов без явного таймаута |
+| Категории proxy                       | AbortController 10 s; при исключении 200 и пустой массив    | Сбой скрывается от React Query и пользователя                         |
+| Sitemap fetch                         | revalidate 3600 + AbortController 30 s                      | Полнота выше 5000 товаров не реализована, CDN-конфигурации здесь нет  |
+| React Query                           | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать                             |
 
 ## Состояние магазина и заказ
 
@@ -115,11 +115,15 @@ flowchart LR
 
 Корзина хранит снимки полных товаров с количеством. Избранное хранит одновременно
 `products` и `ids`. Цены и остатки не обновляются из backend перед оформлением на
-стороне этого frontend. Пересчёт и идемпотентность backend требуют внешней проверки.
-OrderModal проверяет имя/email/телефон/город/согласие, CartPage отправляет
-`{items,total,totalPrice,customerInfo}`. Локальный proxy пересылает payload без
-валидации. После любого успешного JSON-ответа CartPage очищает корзину, а при
-отсутствии orderId создаёт локальный номер (A-04).
+стороне этого frontend. Пересчёт и идемпотентность реализованы в backend-ветке fix/a-04-order-contract; production ещё не обновлён.
+OrderModal проверяет имя/email/телефон/город/согласие. CartPage через
+`shared/api/submitOrder.ts` отправляет whitelist DTO из `orderContract.ts`:
+Контракт v2: items id/quantity + контакты, обязательный Idempotency-Key UUID v4.
+Сервер возвращает снимок items/total и notification status. Lookup по заголовку,
+повтор того же payload с тем же ключом после timeout. Pending marker хранит только
+ключ и fingerprint; старый marker без ключа требует ручной сверки. Web Lock и
+полная валидация ответа перед clearCart/purchase сохраняются. Аналитика использует
+server items/total. Подробности и rollout — [orders-contract.md](orders-contract.md).
 
 ## SEO, контент и телеметрия
 
@@ -129,8 +133,10 @@ OrderModal проверяет имя/email/телефон/город/согла�
   `StructuredData.tsx`. `/catalog` и `/favorites` частично полагаются на SEOHead с
   DOM-эффектом; для них уже есть неиспользуемые серверные генераторы metadata.
 - Информационные страницы берут sections из `FOOTER_PAGES` и используют
-  InfoPageLayout; metadata читают `SEO_META`. Формы внутри layout не отправляют
-  сообщение в сервис (A-03). Карта загружается внешним Yandex Maps script.
+  InfoPageLayout; metadata читают `SEO_META`. На contact/feedback вместо формы
+  показано явное сообщение о недоступности отправки и mailto/tel из COMPANY_INFO
+  (includeContactOptions). Сервиса обращений в текущем Express нет.
+  Карта загружается внешним Yandex Maps script.
 - AnalyticsProvider загружает Метрику/GA через next/script при наличии config;
   cookie notice лишь подтверждает показ. `NEXT_PUBLIC_ANALYTICS_REQUIRE_CONSENT`
   объявлен в окружении, но не управляет этим кодом (A-08).
@@ -142,17 +148,17 @@ OrderModal проверяет имя/email/телефон/город/согла�
 
 ## Полная поверхность маршрутов
 
-| Группа | Маршруты |
-| --- | --- |
-| Магазин | `/`, `/catalog`, `/catalog/[category]`, `/product/[id]`, `/cart`, `/favorites` |
-| Компания | `/about`, `/team`, `/careers`, `/news`, `/partners` |
-| Поддержка/контакты | `/faq`, `/support`, `/contact`, `/feedback`, `/location` |
-| Условия/контент | `/shipping`, `/returns`, `/privacy`, `/articles` |
-| Служебные | `/health`, `/robots.txt`, `/sitemap.xml`, not-found |
-| Next API GET | `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals` |
-| Next API POST | `/api/orders`, `/api/web-vitals` |
+| Группа                | Маршруты                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| Магазин               | `/`, `/catalog`, `/catalog/[category]`, `/product/[id]`, `/cart`, `/favorites`                         |
+| Компания              | `/about`, `/team`, `/careers`, `/news`, `/partners`                                                    |
+| Поддержка/контакты    | `/faq`, `/support`, `/contact`, `/feedback`, `/location`                                               |
+| Условия/контент       | `/shipping`, `/returns`, `/privacy`, `/articles`                                                       |
+| Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                    |
+| Next API GET          | `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
+| Next API POST         | `/api/orders`, `/api/web-vitals`                                                                       |
 | Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |
-| Ссылки без реализации | `/articles/[slug]`, `/help`, `/search?q=...` в SearchAction |
+| Ссылки без реализации | `/articles/[slug]`, `/help`, `/search?q=...` в SearchAction                                            |
 
 ## Связность и точки изменения
 
@@ -162,8 +168,9 @@ OrderModal проверяет имя/email/телефон/город/согла�
 компонента, недостижимость не доказывает бесполезность.
 
 Общий barrel `shared/components/index.ts` реэкспортирует 20 модулей. Подтверждены
-runtime-циклы через `InfoPageLayout → barrel → InfoPageLayout`, а также через
+runtime-циклы через
 `CatalogPage → Catalog → GridProductCard → LinkTrack → NavProgress → barrel`.
+Цикл `InfoPageLayout → barrel → InfoPageLayout` устранён прямым импортом Container.
 В отличие от них обратный импорт `Category` из RecursiveCategory стирается при
 транспиляции: это типовая связь, не runtime-цикл (A-17).
 

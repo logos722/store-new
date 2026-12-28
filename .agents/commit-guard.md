@@ -3,8 +3,9 @@
 `npm run validate` выполняет сверку Node с .nvmrc и зависимостей с lockfile,
 Prettier изменённых файлов (включая SCSS), ESLint всего src без warnings,
 production build с компиляцией SCSS, TypeScript без incremental cache,
-тест guard и 9 HTTP product smoke fixtures. Ошибка останавливает цепочку.
-`npm test` запускает тест guard и product smoke (предварительно нужен build).
+тест guard, order regression, 9 HTTP product smoke fixtures и HTTP checkout/contact
+smoke (в том числе таймаут proxy). Ошибка останавливает цепочку.
+`npm test` запускает те же тесты/smoke (предварительно нужен build).
 Других действующих тестов приложения сейчас нет; новые suites добавляй в test и validate.
 
 Установка: `npm run hooks:install`; автоматически выполняется prepare после

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 /**
  * Страница "Контакты"
  *
- * Контактная информация компании с формой обратной связи
+ * Контактная информация компании и прямые ссылки для обращения
  */
 const ContactPage: React.FC = () => {
   const pageData = FOOTER_PAGES.contact;
@@ -29,9 +29,7 @@ const ContactPage: React.FC = () => {
     <InfoPageLayout
       title={pageData.title}
       sections={pageData.sections}
-      includeContactForm={pageData.includeContactForm}
-      formFields={['Имя', 'Email', 'Телефон', 'Сообщение']}
-      cta={pageData.cta}
+      includeContactOptions={pageData.includeContactOptions}
     />
   );
 };

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 /**
  * Страница "Обратная связь"
  *
- * Форма для отзывов и обращений клиентов
+ * Прямые контакты для отзывов и обращений клиентов
  */
 const FeedbackPage: React.FC = () => {
   const pageData = FOOTER_PAGES.feedback;
@@ -29,9 +29,7 @@ const FeedbackPage: React.FC = () => {
     <InfoPageLayout
       title={pageData.title}
       sections={pageData.sections}
-      includeFeedbackForm={pageData.includeFeedbackForm}
-      formFields={pageData.formFields}
-      cta={pageData.cta}
+      includeContactOptions={pageData.includeContactOptions}
     />
   );
 };

@@ -39,9 +39,15 @@ persisted price как серверное подтверждение заказ�
 Для заказа проследи: OrderModal (валидация, согласие, phoneMask, города) →
 CartPage (payload и isSubmitting) → `/api/orders` → подтверждение backend →
 clearCart, notification, redirect и purchase event. При сбое корзина должна
-сохраняться. Не используй локально сгенерированный orderId как доказательство
-успешной записи заказа; текущая реализация требует доработки (A-04).
-Проверь обработку повторного клика и неоднозначного ответа после таймаута.
+сохраняться. Общий DTO/проверки — `shared/api/orderContract.ts`, отправка и guard —
+`shared/api/submitOrder.ts`. Подтверждение — полный server snapshot с реальным Mongo ObjectId,
+201 при POST/200 при lookup. Отправляются только id/quantity и контакты, с UUID v4
+Idempotency-Key. Pending marker хранит ключ/fingerprint без контактов. После timeout
+lookup и повтор того же payload с тем же ключом; изменённый payload или старый
+marker без ключа не разрешают новый POST. UI и purchase используют server items/total.
+Согласованный rollout/rollback описан в [orders-contract.md](../../orders-contract.md).
+Проверки: scripts/order.test.mjs и npm run smoke:checkout включены в validate. HTTP smoke не заменяет
+проверку клавиатуры и гидратации в браузере.
 
 ## Учесть провайдеры и побочные эффекты
 

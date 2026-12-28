@@ -16,12 +16,14 @@ import {
   normalizeEmail,
 } from '@/shared/utils/validation';
 import { filterCities, City } from '@/constants/russianCities';
+import { COMPANY_INFO } from '@/constants/footerPages';
 
 interface OrderModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (formData: OrderFormData) => void;
   isSubmitting?: boolean;
+  submissionError?: string;
 }
 
 const OrderModal: React.FC<OrderModalProps> = ({
@@ -29,6 +31,7 @@ const OrderModal: React.FC<OrderModalProps> = ({
   onClose,
   onSubmit,
   isSubmitting = false,
+  submissionError = '',
 }) => {
   const cartItem = useCartStore(s => s.getCart());
   const totalPrice = useCartStore(s => s.totalPrice());
@@ -68,6 +71,7 @@ const OrderModal: React.FC<OrderModalProps> = ({
    */
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     const newErrors: typeof errors = {};
 
@@ -394,10 +398,22 @@ const OrderModal: React.FC<OrderModalProps> = ({
             ))}
           </div>
           <div className={styles.total}>
-            <span>Итого:</span>
+            <span>Предварительная сумма:</span>
             <span>{totalPrice.toFixed(2)} ₽</span>
           </div>
+          <p>Окончательную сумму и наличие подтвердит менеджер.</p>
         </div>
+
+        {submissionError && (
+          <p role="alert">
+            {submissionError}{' '}
+            <a
+              href={`tel:${COMPANY_INFO.contact.phones[0].replace(/[^+\d]/g, '')}`}
+            >
+              Позвонить менеджеру
+            </a>
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className={styles.orderForm}>
           {/* Чекбокс согласия - всегда активен и находится в начале формы */}
