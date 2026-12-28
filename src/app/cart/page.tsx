@@ -103,7 +103,7 @@ const CartPage = () => {
           );
           setIsOrderModalOpen(false);
           notification.success(
-            `Заказ №${orderId} принят на сумму ${total} ₽. Наличие подтвердит менеджер.${notificationWarning ? ' Уведомление будет отправлено повторно; заказ сохранён.' : ''}`,
+            `Заказ №${orderId} принят на сумму ${total} ₽. Наличие подтвердит менеджер.${notificationWarning ? ' Уведомление менеджеру пока не доставлено; заказ сохранён.' : ''}`,
           );
         },
       );
