@@ -6,7 +6,9 @@ import { serializeJsonLd } from './serializeJsonLd';
  * Утилиты для генерации SEO метаданных с использованием нового Metadata API Next.js 13+
  */
 
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://gelionaqua.ru';
+const baseUrl = (
+  process.env.NEXT_PUBLIC_BASE_URL || 'https://gelionaqua.ru'
+).replace(/\/+$/, '');
 const siteName = 'Гелион - Интернет-магазин сантехники';
 const defaultDescription =
   'Гелион - ведущий интернет-магазин сантехники и строительных материалов. Широкий ассортимент, низкие цены, быстрая доставка по всей России.';
@@ -193,9 +195,10 @@ export function generateProductMetadata(
 
   // Используем product.slug для URL вместо product.id
   // Это обеспечивает консистентность с реальными маршрутами
-  const productUrl = `${baseUrl}/product/${product.slug || product.id}`;
+  const productUrl = `${baseUrl}/product/${encodeURIComponent(product.slug || product.id)}`;
 
   return {
+    alternates: { canonical: productUrl },
     title: product.name,
     description,
     keywords: keywords.join(', '),
