@@ -12,11 +12,11 @@ description: Изменение каталога, поиска, карточки
 
 ## Найти всю цепочку изменения
 
-- Категория: `src/app/catalog/[category]/page.tsx` → CategoryPageClient →
+- Категория: `src/app/(storefront)/catalog/[category]/page.tsx` → CategoryPageClient →
   useCategoryProducts → локальный Next proxy / внешний backend.
 - Фильтры: `src/stores/useFilterStore.ts` → snapshot `debounced` → query key;
   ProductFilters рендерится и в sidebar, и в mobile drawer.
-- Товар: `src/app/product/[id]/page.tsx` → ProductPageClient; карточки Grid/List,
+- Товар: `src/app/(storefront)/product/[id]/page.tsx` → ProductPageClient; карточки Grid/List,
   поиск и sitemap формируют входящие ссылки.
 - Витрины: `src/shared/api/fetchCatalogShowcases.ts` → главная и showcase-компоненты.
 - Поиск: desktop и mobile header имеют отдельную реализацию. Меняй общий контракт

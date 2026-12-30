@@ -51,6 +51,12 @@ marker без ключа не разрешают новый POST. UI и purchase
 
 ## Учесть провайдеры и побочные эффекты
 
+Публичные страницы теперь в `src/app/(storefront)`, прежние URL сохранены.
+Админка имеет отдельный root `(admin)`: не подключай в неё ClientProviders,
+AnalyticsProvider или buyer JWT. Staff session/CSRF, UI gate и расширение private
+страниц описаны в [admin-access.md](../../admin-access.md). Клиентский gate не защищает
+RSC payload; каждый private endpoint обязан проверять cookie/роль в backend.
+
 ClientProviders подключает QueryClient, AuthProvider, AuthModalProvider,
 NavProgress, ToastContainer и Devtools. Его директория `сlientProviders`
 начинается кириллической буквой. Сохрани корректный порядок: auth-modal использует

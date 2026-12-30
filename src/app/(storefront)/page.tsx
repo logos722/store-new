@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { SliderMain } from '../components';
+import { SliderMain } from '../../components';
 import { CatalogShowcaseList } from '@/shared/components';
 import Container from '@/shared/components/container/Container';
 import ServerStructuredData from '@/shared/components/seo/ServerStructuredData';

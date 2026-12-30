@@ -27,7 +27,7 @@ Backend Express, база данных, reverse proxy и основной runboo
 
 ```mermaid
 flowchart TD
-  Layout[RootLayout: metadata и шрифт] --> Analytics[AnalyticsProvider и cookie notice]
+  Layout[StorefrontRootLayout: metadata и шрифт] --> Analytics[AnalyticsProvider и cookie notice]
   Analytics --> Vitals[WebVitalsReporter]
   Analytics --> Query[ClientProviders: QueryClientProvider]
   Query --> Auth[AuthProvider]
@@ -39,8 +39,17 @@ flowchart TD
 
 QueryClient создаётся на уровне модуля с `staleTime=5 минут`, `retry=2`.
 AuthProvider и AuthModalProvider подключены даже при выключенной кнопке входа.
-AnalyticsProvider охватывает все страницы; хуки отслеживания требуют этот контекст.
+AnalyticsProvider охватывает страницы магазина; хуки отслеживания требуют этот контекст.
 Внешний Vitals reporter не использует consent-состояние аналитики.
+
+Публичные страницы находятся в `src/app/(storefront)`, URL сохранены.
+Корневой layout `(storefront)` содержит прежнюю оболочку; `global-not-found.tsx`
+с experimental.globalNotFound сохраняет её также для общего HTTP 404.
+`src/app/(admin)/layout.tsx` — отдельный root с тем же шрифтом/глобальными стилями,
+noindex, force-dynamic, без аналитики и магазинных провайдеров. Между root layouts
+Next выполняет document navigation, поэтому трекеры не остаются в admin.
+`(admin)/admin/layout.tsx` подключает только AdminSessionProvider. Buyer auth flag
+остаётся выключенным. Поток staff session и правила расширения: [admin-access.md](admin-access.md).
 
 `LinkTrack` запускает NavProgress; RouteListener останавливает его при изменении
 pathname/search params. Обычный Next Link и router.push этот запуск не используют.
@@ -159,6 +168,8 @@ Schema.org остаются прежними; SEOHead записывает JSON 
 | Поддержка/контакты    | `/faq`, `/support`, `/contact`, `/feedback`, `/location`                                               |
 | Условия/контент       | `/shipping`, `/returns`, `/privacy`, `/articles`                                                       |
 | Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                    |
+| Сотрудники            | `/admin/login`, защищённая клиентская оболочка `/admin`; неизвестные admin paths — noindex fallback    |
+| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`; production Nginx отправляет их в Express         |
 | Next API GET          | `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
 | Next API POST         | `/api/orders`, `/api/web-vitals`                                                                       |
 | Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |
