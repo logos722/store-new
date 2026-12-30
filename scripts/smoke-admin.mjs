@@ -23,7 +23,25 @@ const session = () => ({
 const backend = createServer(async (req, res) => {
   if (!req.url.startsWith('/api/admin/')) {
     res.setHeader('Content-Type', 'application/json');
-    if (req.url.startsWith('/api/catalog/')) {
+    if (req.url === '/api/catalog-tree') {
+      res.end(
+        JSON.stringify({
+          contractVersion: 1,
+          catalogVersion: 'fixture-v1',
+          categories: [
+            {
+              id: 'root',
+              slug: 'PVC',
+              name: 'ПВХ',
+              parentId: null,
+              aliases: [],
+              sortOrder: 0,
+              productCount: 1,
+            },
+          ],
+        }),
+      );
+    } else if (req.url.startsWith('/api/catalog/')) {
       res.end(
         JSON.stringify({
           products: [

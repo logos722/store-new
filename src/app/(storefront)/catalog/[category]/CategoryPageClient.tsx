@@ -7,15 +7,20 @@ import React, {
   useRef,
   useEffect,
 } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Container from '@/shared/components/container/Container';
 import styles from './CategoryPage.module.scss';
 import { Loading, Alert, BackToTopButton } from '@/shared/components';
 import InfiniteScroll from 'react-infinite-scroll-component';
-import { CatalogId, CatalogInfo } from '@/constants/catalogs';
+import {
+  CatalogTree,
+  catalogCategoryPath,
+  catalogCategoryHref,
+} from '@/shared/api/catalogTree';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
 import CategoryPageHeader from './components/CategoryPageHeader/CategoryPageHeader';
 import CategoryPageFilters from './components/CategoryPageFilters/CategoryPageFilters';
-import { useFilterStore } from '@/store/useFilterStore';
+import { useFilterStore } from '@/stores/useFilterStore';
 import {
   GridProductCard,
   ListProductCard,
@@ -24,10 +29,6 @@ import { useCategoryProducts } from './hooks/useCategoryProducts';
 import { CategoryPageSkeleton } from './components/CategoryPageSkeleton/CategoryPageSkeleton';
 import Breadcrumbs from '@/shared/components/seo/Breadcrumbs';
 import type { CategoryPageResponse } from './hooks/useCategoryProducts';
-
-type QuizParams = {
-  category: string;
-};
 
 const useMediaQuery = (query: string) => {
   const [matches, setMatches] = useState(false);
@@ -45,17 +46,31 @@ const useMediaQuery = (query: string) => {
 
 const CategoryPageClient = ({
   initialData,
+  categoryId,
+  initialTree,
 }: {
+  categoryId: string;
+  initialTree: CatalogTree;
   initialData: CategoryPageResponse | null;
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)');
   const [isFiltersOpen, setFiltersOpen] = useState(false);
-  const { category: rawCategory } = useParams<QuizParams>();
+  const { data: tree = initialTree } = useCatalogTree(initialTree);
   const searchParams = useSearchParams();
   const categoryFromUrl = searchParams.get('category');
   const listRef = useRef<HTMLDivElement>(null);
 
-  const category = CatalogId[rawCategory];
+  const category = tree.categories.find(node => node.id === categoryId);
+  const descendants = useMemo(
+    () =>
+      tree.categories.filter(node =>
+        catalogCategoryPath(tree, node.id).some(
+          ancestor => ancestor.id === categoryId,
+        ),
+      ),
+    [tree, categoryId],
+  );
+  const filterIds = descendants.map(node => node.id);
 
   // Все hooks должны быть вызваны ДО любых условных возвратов
   const debouncedFilters = useFilterStore(s => s.debounced);
@@ -91,11 +106,15 @@ const CategoryPageClient = ({
   }, [selectedCategories]);
 
   useEffect(() => {
-    if (categoryFromUrl) {
-      // Устанавливаем фильтр при загрузке страницы
-      setSelectedCategories([categoryFromUrl]);
-    }
-  }, [categoryFromUrl, setSelectedCategories]);
+    const selected = descendants.find(
+      node =>
+        node.name === categoryFromUrl ||
+        node.id === categoryFromUrl ||
+        node.slug === categoryFromUrl ||
+        node.aliases.includes(categoryFromUrl || ''),
+    );
+    setSelectedCategories(selected ? [selected.id] : []);
+  }, [categoryFromUrl, descendants, setSelectedCategories]);
 
   const {
     data: categoryProducts,
@@ -106,9 +125,11 @@ const CategoryPageClient = ({
     hasNextPage,
     refetch,
   } = useCategoryProducts(
-    category || '',
+    category?.id || '',
     {
-      selectedCategories: debouncedFilters.selectedCategories,
+      selectedCategories: debouncedFilters.selectedCategories.filter(id =>
+        filterIds.includes(id),
+      ),
       priceRange: {
         min: debouncedFilters.priceRange.min,
         max: debouncedFilters.priceRange.max,
@@ -117,7 +138,10 @@ const CategoryPageClient = ({
       inStock: debouncedFilters.inStock,
       sort: debouncedFilters.sort,
     },
-    initialData,
+    categoryFromUrl || tree.catalogVersion !== initialTree.catalogVersion
+      ? null
+      : initialData,
+    tree.catalogVersion,
   );
 
   const loadMore = useCallback(() => fetchNextPage(), [fetchNextPage]);
@@ -138,20 +162,14 @@ const CategoryPageClient = ({
     );
   }
 
-  const getCatalogName = (categorys: string) => {
-    const category = CatalogInfo[categorys];
-
-    return category.title;
-  };
-
   const breadcrumbItems = [
     { name: 'Главная', href: '/' },
     { name: 'Каталог', href: '/catalog' },
-    {
-      name: getCatalogName(category),
-      href: `/catalog/${category}`,
-      current: true,
-    },
+    ...catalogCategoryPath(tree, category.id).map(node => ({
+      name: node.name,
+      href: catalogCategoryHref(node),
+      current: node.id === category.id,
+    })),
   ];
 
   const getProductBlock = () => {
@@ -228,6 +246,7 @@ const CategoryPageClient = ({
         {/* 1. Фильтры */}
         <aside className={styles.filters}>
           <CategoryPageFilters
+            categoryId={categoryId}
             selectedCategories={selectedCategories}
             onCategoryChange={setSelectedCategories}
             priceRange={priceRangeState}
@@ -241,7 +260,7 @@ const CategoryPageClient = ({
         <div className={styles.main}>
           {/* 2.1 Заголовок + контролы */}
           <CategoryPageHeader
-            title={getCatalogName(category)}
+            title={category.name}
             total={categoryProducts?.pages[0].total ?? 0}
             viewType={viewType}
             onViewChange={setViewType}
@@ -290,6 +309,7 @@ const CategoryPageClient = ({
 
             <div className={styles.drawerBody}>
               <CategoryPageFilters
+                categoryId={categoryId}
                 selectedCategories={selectedCategories}
                 onCategoryChange={v => {
                   setSelectedCategories(v);

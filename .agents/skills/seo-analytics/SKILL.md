@@ -13,7 +13,7 @@ description: Изменение Metadata API, JSON-LD, sitemap, robots, ecommerc
 ## Найти действующий путь
 
 - `src/shared/utils/seo.ts`: серверные metadata и normalizeImageUrl; генераторы
-  catalog/cart/favorites уже существуют, но не подключены к этим маршрутам.
+  catalog подключён серверно; генераторы cart/favorites пока не подключены к маршрутам.
 - `src/shared/utils/structuredDataUtils.ts`: категория/товар;
   `structuredData.ts`: главная/статьи; клиентский `StructuredData.tsx`: Breadcrumbs
   и избранное. Не добавляй четвёртый параллельный генератор.
@@ -51,7 +51,7 @@ Product и Collection JSON-LD используют общий `structuredDataUti
 Product schema включает опубликованную gallery, metadata используют главное
 фото. Сверяй эти состояния через product-contract tests и raw HTML smoke.
 
-Sitemap загружает все страницы каждой категории из CatalogInfo по 500 товаров,
+Sitemap загружает публичное API-дерево и все страницы каждой категории по ID по 500 товаров,
 без фильтров цены и наличия. URL товара использует encodeURIComponent(slug || id),
 как canonical в seo.ts; дедупликация по URL.
 Страница товара декодирует params.id один раз перед запросом API
@@ -61,7 +61,7 @@ Sitemap загружает все страницы каждой категори
 `/help`, `/articles/[slug]`, cart/favorites и параметры фильтров.
 lastmod отсутствует: текущий catalog DTO не содержит дат изменения.
 Ошибки API/JSON/пагинации прерывают генерацию с HTTP 500, без частичного XML;
-404 категории тоже неоднозначен (backend так отвечает и на пустую категорию).
+Пустая persistent категория (total=0,totalPages=0) допустима; 404 остаётся ошибкой генерации.
 Sitemap работает force-dynamic/no-store, CDN-кэш не настроен этим кодом.
 Ограничение одного файла — 50 000 URL; при росте потребуется индекс Sitemap.
 После build запускай `npm run smoke:sitemap`: fixture проверяет XML, реальные

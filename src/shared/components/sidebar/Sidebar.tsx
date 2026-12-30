@@ -4,29 +4,30 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import styles from './Sidebar.module.scss';
-import { CatalogId, CatalogInfo } from '@/constants/catalogs';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
+import { catalogCategoryHref } from '@/shared/api/catalogTree';
 
 const Sidebar = () => {
   const pathname = usePathname();
-  const ids = Object.values(CatalogId) as CatalogId[];
+  const { data: tree, isError } = useCatalogTree();
 
   return (
     <aside className={styles.sidebar}>
       <h2>Категории</h2>
+      {isError && <p role="status">Категории временно недоступны</p>}
       <nav>
         <ul>
-          {ids.map(id => {
-            const { title } = CatalogInfo[id];
-            const href = `/catalog/${id}`;
+          {tree?.categories.map(category => {
+            const href = catalogCategoryHref(category);
             const isActive = pathname === href;
 
             return (
-              <li key={id}>
+              <li key={category.id}>
                 <Link
                   href={href}
                   className={`${styles.categoryLink} ${isActive ? styles.active : ''}`}
                 >
-                  {title}
+                  {category.name}
                 </Link>
               </li>
             );

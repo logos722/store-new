@@ -7,10 +7,9 @@ import styles from './MobileHeaderSearchField.module.scss';
 import { useDebounce } from '../../hooks/useDebounce';
 import { Product } from '@/types/product';
 import { parseProductSearch } from '@/shared/api/parseProduct';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
 import { productAvailabilityText } from '@/shared/utils/productAvailability';
 import { FaSearch, FaTimes } from 'react-icons/fa';
-
-const categories: SearchCategory[] = [{ id: 'pvc', name: 'ПВХ', slug: 'PVC' }];
 
 type SearchItem = Product | SearchCategory;
 
@@ -37,6 +36,15 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { data: tree, isError: categoryError } = useCatalogTree();
+  const categoryResults = debouncedQuery.trim()
+    ? (tree?.categories ?? []).filter(category =>
+        category.name
+          .toLowerCase()
+          .includes(debouncedQuery.trim().toLowerCase()),
+      )
+    : [];
+  const visibleResults = { ...results, categories: categoryResults };
 
   // ✅ Эффект для фокуса на input при расширении
   useEffect(() => {
@@ -71,20 +79,13 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [query]);
 
-  // ✅ Поиск по категориям на фронтенде
-  const searchCategories = (searchQuery: string): SearchCategory[] => {
-    if (!searchQuery) return [];
-    return categories.filter(category =>
-      category.name.toLowerCase().includes(searchQuery.toLowerCase()),
-    );
-  };
-
   // ✅ Поиск по продуктам через API с обработкой ошибок
   const searchProducts = async (searchQuery: string): Promise<Product[]> => {
     try {
       setIsLoading(true);
       const res = await fetch(
         `/api/search?query=${encodeURIComponent(searchQuery)}`,
+        { signal: AbortSignal.timeout(10_000) },
       );
       if (!res.ok) {
         console.error('Search API error', res.status);
@@ -110,12 +111,15 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
       return;
     }
 
+    let active = true;
     setIsOpen(true);
     (async () => {
       const products = await searchProducts(q);
-      const cats = searchCategories(q);
-      setResults({ products, categories: cats });
+      if (active) setResults({ products, categories: [] });
     })();
+    return () => {
+      active = false;
+    };
   }, [debouncedQuery]);
 
   // ✅ Обработчик выбора результата
@@ -123,7 +127,7 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
     if (type === 'product') {
       router.push(`/product/${encodeURIComponent(item.slug || item.id)}`);
     } else {
-      router.push(`/catalog/${item.slug}`);
+      router.push(`/catalog/${encodeURIComponent(item.slug || item.id)}`);
     }
     setIsOpen(false);
     setQuery('');
@@ -222,14 +226,16 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
       {/* Результаты поиска */}
       {isOpen && isExpanded && (query || isLoading) && (
         <div className={styles.searchResults}>
-          {isLoading ? (
-            <div className={styles.loading}>Поиск...</div>
-          ) : (
+          {isLoading && <div className={styles.loading}>Поиск...</div>}
+          {
             <>
-              {results.categories?.length > 0 && (
+              {categoryError && (
+                <p role="status">Категории временно недоступны</p>
+              )}
+              {visibleResults.categories?.length > 0 && (
                 <div className={styles.resultsSection}>
                   <h3>Категории</h3>
-                  {results.categories.map(category => (
+                  {visibleResults.categories.map(category => (
                     <div
                       key={category.id}
                       className={styles.resultItem}
@@ -241,10 +247,10 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
                 </div>
               )}
 
-              {results.products?.length > 0 && (
+              {visibleResults.products?.length > 0 && (
                 <div className={styles.resultsSection}>
                   <h3>Товары</h3>
-                  {results.products.map(product => (
+                  {visibleResults.products.map(product => (
                     <div
                       key={product.id}
                       className={styles.resultItem}
@@ -258,12 +264,12 @@ const MobileHeaderSearchField: React.FC<MobileHeaderSearchFieldProps> = ({
               )}
 
               {!isLoading &&
-                results.products.length === 0 &&
-                results.categories.length === 0 && (
+                visibleResults.products.length === 0 &&
+                visibleResults.categories.length === 0 && (
                   <div className={styles.noResults}>Ничего не найдено</div>
                 )}
             </>
-          )}
+          }
         </div>
       )}
     </div>

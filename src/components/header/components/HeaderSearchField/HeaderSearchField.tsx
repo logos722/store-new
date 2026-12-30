@@ -7,9 +7,8 @@ import styles from './HeaderSearchField.module.scss';
 import { useDebounce } from '../../hooks/useDebounce';
 import { Product } from '@/types/product';
 import { parseProductSearch } from '@/shared/api/parseProduct';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
 import { productAvailabilityText } from '@/shared/utils/productAvailability';
-
-const categories: SearchCategory[] = [{ id: 'pvc', name: 'ПВХ', slug: 'PVC' }];
 
 type SearchItem = Product | SearchCategory;
 
@@ -24,6 +23,15 @@ const HeaderSearchField = () => {
   const [isLoading, setIsLoading] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const { data: tree, isError: categoryError } = useCatalogTree();
+  const categoryResults = debouncedQuery.trim()
+    ? (tree?.categories ?? []).filter(category =>
+        category.name
+          .toLowerCase()
+          .includes(debouncedQuery.trim().toLowerCase()),
+      )
+    : [];
+  const visibleResults = { ...results, categories: categoryResults };
 
   // Закрываем выпадающий список при клике вне компонента
   useEffect(() => {
@@ -40,20 +48,13 @@ const HeaderSearchField = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Поиск по категориям на фронтенде
-  const searchCategories = (searchQuery: string): SearchCategory[] => {
-    if (!searchQuery) return [];
-    return categories.filter(category =>
-      category.name.toLowerCase().includes(searchQuery.toLowerCase()),
-    );
-  };
-
   // Поиск по продуктам через API
   const searchProducts = async (searchQuery: string): Promise<Product[]> => {
     try {
       setIsLoading(true);
       const res = await fetch(
         `/api/search?query=${encodeURIComponent(searchQuery)}`,
+        { signal: AbortSignal.timeout(10_000) },
       );
       if (!res.ok) {
         console.error('Search API error', res.status);
@@ -79,12 +80,15 @@ const HeaderSearchField = () => {
       return;
     }
 
+    let active = true;
     setIsOpen(true);
     (async () => {
       const products = await searchProducts(q);
-      const cats = searchCategories(q);
-      setResults({ products, categories: cats });
+      if (active) setResults({ products, categories: [] });
     })();
+    return () => {
+      active = false;
+    };
   }, [debouncedQuery]);
 
   // Обработчик выбора результата
@@ -92,7 +96,7 @@ const HeaderSearchField = () => {
     if (type === 'product') {
       router.push(`/product/${encodeURIComponent(item.slug || item.id)}`);
     } else {
-      router.push(`/catalog/${item.slug}`);
+      router.push(`/catalog/${encodeURIComponent(item.slug || item.id)}`);
     }
     setIsOpen(false);
     setQuery('');
@@ -114,14 +118,16 @@ const HeaderSearchField = () => {
 
       {isOpen && (query || isLoading) && (
         <div className={styles.searchResults}>
-          {isLoading ? (
-            <div className={styles.loading}>Поиск...</div>
-          ) : (
+          {isLoading && <div className={styles.loading}>Поиск...</div>}
+          {
             <>
-              {results.categories?.length > 0 && (
+              {categoryError && (
+                <p role="status">Категории временно недоступны</p>
+              )}
+              {visibleResults.categories?.length > 0 && (
                 <div className={styles.resultsSection}>
                   <h3>Категории</h3>
-                  {results.categories.map(category => (
+                  {visibleResults.categories.map(category => (
                     <div
                       key={category.id}
                       className={styles.resultItem}
@@ -133,10 +139,10 @@ const HeaderSearchField = () => {
                 </div>
               )}
 
-              {results.products?.length > 0 && (
+              {visibleResults.products?.length > 0 && (
                 <div className={styles.resultsSection}>
                   <h3>Товары</h3>
-                  {results.products.map(product => (
+                  {visibleResults.products.map(product => (
                     <div
                       key={product.id}
                       className={styles.resultItem}
@@ -150,12 +156,12 @@ const HeaderSearchField = () => {
               )}
 
               {!isLoading &&
-                results.products.length === 0 &&
-                results.categories.length === 0 && (
+                visibleResults.products.length === 0 &&
+                visibleResults.categories.length === 0 && (
                   <div className={styles.noResults}>Ничего не найдено</div>
                 )}
             </>
-          )}
+          }
         </div>
       )}
     </div>

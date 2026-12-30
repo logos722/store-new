@@ -90,6 +90,35 @@ const backend = createServer((req, res) => {
     image: null,
     ...fixtures[id],
   });
+  if (url.pathname === '/api/catalog-tree') {
+    res.setHeader('Content-Type', 'application/json');
+    return res.end(
+      JSON.stringify({
+        contractVersion: 1,
+        catalogVersion: 'fixture-v1',
+        categories: [
+          {
+            id: '936a16d1-79a7-11e6-ab15-d017c2d57ada',
+            slug: 'PVC',
+            name: 'ПВХ',
+            parentId: null,
+            aliases: [],
+            sortOrder: 0,
+            productCount: 3,
+          },
+          {
+            id: 'leaf',
+            slug: 'pipes',
+            name: 'Трубы & фитинги',
+            parentId: '936a16d1-79a7-11e6-ab15-d017c2d57ada',
+            aliases: [],
+            sortOrder: 1,
+            productCount: 1,
+          },
+        ],
+      }),
+    );
+  }
   if (
     url.pathname === '/api/search' ||
     url.pathname.startsWith('/api/catalog/')
@@ -229,10 +258,7 @@ try {
     const links = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
     const expected = ['/', '/catalog'];
     if (id === 'known' || id === 'uncategorized') expected.push('/catalog/PVC');
-    if (id === 'known')
-      expected.push(
-        `/catalog/PVC?category=${encodeURIComponent('Трубы & фитинги')}`,
-      );
+    if (id === 'published') expected.push('/catalog/PVC', '/catalog/pipes');
     assert.deepEqual(links, expected, `${id}: breadcrumb destinations`);
     assert.ok(
       nav.includes(`Fixture ${id}`),

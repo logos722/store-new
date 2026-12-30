@@ -5,6 +5,7 @@ import styles from './CategoryPageFilters.module.scss';
 import ProductFilters from '@/shared/components/filters/ProductFilters';
 
 interface CategoryPageFiltersProps {
+  categoryId: string;
   priceRange: { min: number; max: number };
   inStock: boolean;
   selectedCategories: string[];
@@ -14,6 +15,7 @@ interface CategoryPageFiltersProps {
 }
 
 const CategoryPageFilters: React.FC<CategoryPageFiltersProps> = ({
+  categoryId,
   priceRange,
   inStock,
   selectedCategories,
@@ -25,6 +27,7 @@ const CategoryPageFilters: React.FC<CategoryPageFiltersProps> = ({
     <div>
       <h3 className={styles.heading}>Filters</h3>
       <ProductFilters
+        categoryId={categoryId}
         priceRange={priceRange}
         inStock={inStock}
         selectedCategories={selectedCategories}

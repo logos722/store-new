@@ -10,6 +10,9 @@ import { FaHeart, FaMapMarkerAlt, FaUser } from 'react-icons/fa';
 import { useAuthModal } from '@/context/authModalProvider/AuthModalContext';
 import { useFavoritesStore } from '@/store/useFavoritesStore';
 import CategoriesDropdown from './components/categoriesDropdown/CategoriesDropdown';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
+import { catalogCategoryHref, CatalogCategory } from '@/shared/api/catalogTree';
+import { Category } from './components/categoriesDropdown/CategoriesDropdown';
 import { IS_AUTH_ENABLED } from '@/constants/featureFlags';
 
 const MENU = [
@@ -20,6 +23,25 @@ const MENU = [
 
 const Header = () => {
   const pathname = usePathname();
+  const { data: tree, isPending, isError } = useCatalogTree();
+  const buildMenu = (parentId: string | null): Category[] =>
+    (tree?.categories ?? [])
+      .filter(node => node.parentId === parentId)
+      .map((node: CatalogCategory) => ({
+        id: node.id,
+        name: node.name,
+        link: catalogCategoryHref(node),
+        children: buildMenu(node.id),
+      }));
+  const menuCategories: Category[] = [
+    {
+      id: 'catalog',
+      name: 'Каталог',
+      link: '/catalog',
+      children: buildMenu(null),
+    },
+    { id: 'articles', name: 'Статьи', link: '/articles' },
+  ];
   const favoritesCount = useFavoritesStore(s => s.ids.length);
 
   const { open } = useAuthModal();
@@ -44,6 +66,8 @@ const Header = () => {
 
   return (
     <header className={styles.header}>
+      {isError && <p role="status">Каталог временно недоступен</p>}
+      {isPending && <span role="status">Загрузка категорий...</span>}
       {/* ========== DESKTOP VERSION ========== */}
       <div className={`${styles.row} ${styles.desktopHeader}`}>
         <div className={styles.left}>
@@ -51,22 +75,7 @@ const Header = () => {
             Гелион
           </Link>
 
-          <CategoriesDropdown
-            categories={[
-              {
-                id: '1',
-                name: 'Каталог',
-                children: [
-                  {
-                    id: '3',
-                    name: 'ПВХ',
-                    link: '/catalog/PVC',
-                  },
-                ],
-              },
-              { id: '2', name: 'Статьи', link: '/articles' },
-            ]}
-          />
+          <CategoriesDropdown categories={menuCategories} />
         </div>
 
         <div className={styles.searchRow}>
@@ -105,23 +114,7 @@ const Header = () => {
       >
         {/* Колонка 1: CategoriesDropdown с иконкой */}
         <div className={styles.mobileHeaderCol1}>
-          <CategoriesDropdown
-            categories={[
-              {
-                id: '1',
-                name: 'Каталог',
-                children: [
-                  {
-                    id: '3',
-                    name: 'ПВХ',
-                    link: '/catalog/PVC',
-                  },
-                ],
-              },
-              { id: '2', name: 'Статьи', link: '/articles' },
-            ]}
-            iconOnly={true}
-          />
+          <CategoriesDropdown categories={menuCategories} iconOnly={true} />
         </div>
 
         {/* Колонка 2: Название сайта */}
