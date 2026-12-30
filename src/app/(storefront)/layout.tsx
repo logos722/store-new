@@ -1,32 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
-import './globals.scss';
-import { Footer, Header } from '../components';
-import styles from './layout.module.scss';
+import { montserrat } from '../font';
+import '../globals.scss';
+import { Footer, Header } from '../../components';
+import styles from '../layout.module.scss';
 import ClientProviders from '@/components/сlientProviders/ClientProviders';
 import MobileBottomNavigation from '@/shared/components/mobileBottomNavigation/MobileBottomNavigation';
 import { AnalyticsProvider } from '@/context/analytics/AnalyticsProvider';
 import { ANALYTICS_CONFIG } from '@/constants/analytics';
 import { WebVitalsReporter } from '@/components/webVitals/WebVitalsReporter';
 import { WEB_VITALS_CONFIG } from '@/constants/webVitals';
-
-// Bundled Montserrat keeps production builds independent of Google Fonts.
-const montserrat = localFont({
-  src: './fonts/Montserrat-Variable.ttf',
-  weight: '100 900',
-  style: 'normal',
-  display: 'swap',
-  preload: true,
-  adjustFontFallback: 'Arial',
-  fallback: [
-    'system-ui',
-    '-apple-system',
-    'BlinkMacSystemFont',
-    'Arial',
-    'sans-serif',
-  ],
-  variable: '--font-montserrat',
-});
 
 // SEO-оптимизированные метаданные для корневого layout
 export const metadata: Metadata = {

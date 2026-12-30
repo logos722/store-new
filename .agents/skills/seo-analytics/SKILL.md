@@ -20,6 +20,12 @@ description: Изменение Metadata API, JSON-LD, sitemap, robots, ecommerc
 - `SEOHead.tsx` меняет DOM после mount; это не замена Metadata API и raw HTML.
 - sitemap, robots, ссылки UI и canonical должны использовать одни публичные URL.
 
+Root layouts `(storefront)` и `(admin)` изолируют магазинную аналитику полной
+навигацией между разделами. Admin metadata noindex; X-Robots-Tag/private-no-store
+на admin/preview префиксах задаёт next.config, robots запрещает их, sitemap
+оставляет публичный allowlist. Не добавляй private данные в общий SSR/metadata.
+Проверка изоляции и proxy — `npm run smoke:admin`, детали: [admin-access.md](../../admin-access.md).
+
 ## Метаданные и JSON-LD
 
 Проверяй исходный HTTP HTML: title, description, canonical, robots, Open Graph,

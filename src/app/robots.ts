@@ -10,7 +10,8 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: [
         '/api/',
-        '/admin/',
+        '/admin',
+        '/preview',
         '/cart',
         '/favorites',
         '/checkout',

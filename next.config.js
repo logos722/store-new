@@ -8,12 +8,24 @@ export default {
   poweredByHeader: false,
   sassOptions: { includePaths: [path.join(root, 'src')] },
   images: { loader: 'custom', loaderFile: './src/utils/imageLoader.ts' },
-  experimental: { optimizeCss: true },
+  experimental: { optimizeCss: true, globalNotFound: true },
   async headers() {
-    return [{ source: '/(.*)', headers: [
-      { key: 'X-Content-Type-Options', value: 'nosniff' },
-      { key: 'X-Frame-Options', value: 'DENY' },
-      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-    ] }];
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+      ...['/admin/:path*', '/preview/:path*'].map(source => ({
+        source,
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'private, no-store' },
+        ],
+      })),
+    ];
   },
 };
