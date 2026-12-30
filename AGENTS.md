@@ -48,6 +48,7 @@ React Query и Zustand. Backend Express находится в другом ре�
 | [catalog-data-flow](.agents/skills/catalog-data-flow/SKILL.md) | Категории, поиск, товары, фильтры, SSR, пагинация и API-прокси |
 | [storefront-state](.agents/skills/storefront-state/SKILL.md) | Корзина, избранное, оформление заказа, localStorage и провайдеры |
 | [seo-analytics](.agents/skills/seo-analytics/SKILL.md) | Метаданные, JSON-LD, sitemap, robots, аналитика и Web Vitals |
+| [playwright-browser](.agents/skills/playwright-browser/SKILL.md) | Тестирование в браузере и взаимодействие с браузером через Playwright MCP в рамках задачи |
 
 `.agents/rules/` не имеет гарантированного автоматического подключения в каждом
 клиенте. Входом служит этот `AGENTS.md`; skills также доступны по прямым ссылкам.
