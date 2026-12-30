@@ -29,6 +29,25 @@ const backend = createServer((req, res) => {
       .writeHead(product ? 200 : 404)
       .end(JSON.stringify(product || {}));
   }
+  if (url.pathname === '/api/catalog-tree') {
+    return res.end(
+      JSON.stringify({
+        contractVersion: 1,
+        catalogVersion: 'fixture-v1',
+        categories: [
+          {
+            id: 'root',
+            slug: 'PVC',
+            name: 'ПВХ',
+            parentId: null,
+            aliases: [],
+            sortOrder: 0,
+            productCount: products.length,
+          },
+        ],
+      }),
+    );
+  }
   requests.push(url);
   if (mode === 'error') return res.writeHead(503).end('{}');
   if (mode === 'missing') return res.writeHead(404).end('{}');
@@ -41,6 +60,7 @@ const backend = createServer((req, res) => {
   res.end(
     JSON.stringify({
       page,
+      total: products.length,
       totalPages:
         mode === 'invalid' ? '11' : Math.ceil(products.length / limit),
       products:

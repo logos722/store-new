@@ -29,19 +29,27 @@ description: Изменение каталога, поиска, карточки
 
 ## Сохранить соответствие данных и URL
 
-Публичный category slug — ключ `CatalogId`, например `PVC`; значение enum — UUID
-backend. CatalogInfo индексируется UUID и содержит публичный slug. Подкатегория
-передаётся через `?category=...`, API получает повторяемые `categories`.
-У товара URL строится из `slug || id`, а сервер может перенаправить id на slug.
-Не используй UUID как публичный slug категории. При новом каталоге проверь также
-локальные массивы категорий поиска и product.groupId; они не выводятся все из
-одного реестра автоматически.
+Публичный реестр — `/api/catalog-tree` через shared/api/catalogTree.ts:
+валидация contractVersion/catalogVersion, стабильные IDs, canonical slug, aliases,
+parentId, sortOrder, productCount. serverCatalogTree использует request-scoped cache
+и no-store; useCatalogTree делит query key и обновляется при mount/focus/раз в минуту.
+Все разделы витрины, поиск, меню, фильтры, breadcrumbs, sitemap и главная используют
+дерево. CatalogId/CatalogInfo удалены; constants/catalogs.ts содержит размеры страниц.
+Backend должен работать в persistent mode; legacy tree даёт 503, fallback отсутствует.
+
+Категория разрешает ID/slug/alias и перенаправляет на encoded canonical slug с query.
+Товары запрашиваются по стабильному ID: backend возвращает всё поддерево. Фильтр
+выбирает ID узла для endpoint, а не имя для categories (иначе одноимённые узлы
+смешивались бы). Legacy ?category= разрешается внутри поддерева по ID/slug/alias/имени.
+Query key товаров включает catalogVersion; initialData предыдущей revision не
+используется для новой. Breadcrumbs товара выводят текущий путь categoryId из дерева,
+legacy groupId разрешается только при совпадении с публичными ID/slug/alias.
 
 Для фильтров сверяй одну и ту же семантику в query key, URLSearchParams, серверной
 первой странице и API. Текущие defaults: min=0, max=100000, inStock=false,
 sort=name-asc, PAGE_SIZE=20. `initialData` допускается только для совпадающего
 начального запроса. Для URL с фильтром нельзя выдавать default-список за результат
-этого фильтра. У store пока нет reset при удалении query-параметра (A-10).
+этого фильтра. При смене поддерева/удалении category выбранные IDs сбрасываются; цены/stock/sort сохраняются.
 
 ## Проверить границы
 
@@ -58,8 +66,7 @@ parseProductSearch (desktop/mobile). Legacy optional/null поля поддер�
 новые gallery/attributes/categoryPath валидируются до UI. Отсутствие цены
 сохраняется как null. Публичный backend обязан исключать draft; явный draft DTO
 также отклоняется парсером. Не используй staff DTO для публичного SSR.
-Неизвестный/отсутствующий groupId допустим: breadcrumbs пропускают группу и
-подкатегорию; CatalogInfo разрешается только по собственным ключам реестра.
+Неизвестный/отсутствующий categoryId/groupId допустим: breadcrumbs пропускают категорию.
 При изменении контракта расширяй `scripts/product-contract.test.mjs` и
 `npm run smoke:product` после build. Состояния и границы AC-17/19 описаны в
 [архитектуре](../../architecture.md#публичный-product-dto-ac-17).
@@ -75,4 +82,5 @@ image loader неправильно соединяет относительны�
 последнюю страницу; быструю смену фильтров/поиска; отсутствие stale-response;
 прямую ссылку с category и возврат назад; grid/list и мобильные фильтры.
 Изменения данных товара проверь также в metadata, JSON-LD и изображениях.
-Выполни lint/typecheck, а для маршрутов и SSR — build на версиях из lockfile.
+Для дерева выполни node --test scripts/catalog-tree.test.mjs и npm run smoke:catalog
+(создание/rename/move/aliases/пустота/отказ без rebuild). Выполни lint/typecheck, а для маршрутов и SSR — build на версиях из lockfile.

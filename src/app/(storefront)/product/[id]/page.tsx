@@ -1,3 +1,4 @@
+import { getCatalogTree } from '@/shared/api/serverCatalogTree';
 import { getApiUrl } from '@/shared/utils/getApiUrl';
 import { parseProduct } from '@/shared/api/parseProduct';
 export const dynamic = 'force-dynamic';
@@ -76,6 +77,8 @@ export default async function ProductPage({ params }: PageProps) {
     permanentRedirect(`/product/${encodeURIComponent(product.slug)}`);
   }
 
+  // Product content remains readable during an independent navigation API outage.
+  const initialTree = await getCatalogTree().catch(() => undefined);
   return (
     <>
       {/* Структурированные данные для SEO (если продукт загружен) */}
@@ -84,7 +87,11 @@ export default async function ProductPage({ params }: PageProps) {
       )}
 
       {/* Клиентский компонент с интерактивностью */}
-      <ProductPageClient key={product.id} product={product} />
+      <ProductPageClient
+        key={product.id}
+        product={product}
+        initialTree={initialTree}
+      />
     </>
   );
 }

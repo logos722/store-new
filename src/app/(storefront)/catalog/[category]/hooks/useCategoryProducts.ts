@@ -16,7 +16,7 @@ export interface CategoryPageResponse {
 
 const fetchCategoryPage = async (
   ctx: QueryFunctionContext<
-    ['catalog', string, string[], number, number, boolean, SortOption],
+    ['catalog', string, string[], number, number, boolean, SortOption, string],
     number
   >,
 ): Promise<CategoryPageResponse> => {
@@ -38,10 +38,12 @@ const fetchCategoryPage = async (
     inStock: inStock ? '1' : '0',
     sort: sortOption,
   });
-  selectedCategories.forEach(cat => params.append('categories', cat));
+  // A selected node scopes the backend's descendant query by stable ID.
+  const requestedCategory = selectedCategories[0] || category;
 
   const res = await fetch(
-    `/api/catalog/${encodeURIComponent(category)}?${params}`,
+    `/api/catalog/${encodeURIComponent(requestedCategory)}?${params}`,
+    { signal: ctx.signal },
   );
   if (!res.ok) {
     throw new Error(`Ошибка получения товаров: ${res.status}`);
@@ -58,6 +60,7 @@ export function useCategoryProducts(
     sort: SortOption;
   },
   initialData?: CategoryPageResponse | null,
+  catalogVersion = '',
 ) {
   const isInitialQuery =
     filters.selectedCategories.length === 0 &&
@@ -77,6 +80,7 @@ export function useCategoryProducts(
       number, // priceMin, priceMax
       boolean, // inStock
       SortOption, // sort
+      string, // catalog revision
     ],
     number
   >({
@@ -88,6 +92,7 @@ export function useCategoryProducts(
       filters.priceRange.max,
       filters.inStock,
       filters.sort,
+      catalogVersion,
     ],
     staleTime: 5 * 60_000,
     queryFn: fetchCategoryPage,

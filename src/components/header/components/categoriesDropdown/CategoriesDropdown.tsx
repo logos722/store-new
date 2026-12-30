@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useId,
 } from 'react';
 import { FaBars } from 'react-icons/fa';
 import styles from './CategoriesDropdown.module.scss'; // keep your existing styles
@@ -32,6 +33,7 @@ const CategoriesDropdown: React.FC<CategoriesDropdownProps> = ({
   defaultInteractionType = 'hover', // по умолчанию используем hover
   iconOnly = false, // по умолчанию показываем текст
 }) => {
+  const menuId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
@@ -67,6 +69,7 @@ const CategoriesDropdown: React.FC<CategoriesDropdownProps> = ({
     (items: Category[]) => {
       return (
         <ul
+          id={menuId}
           style={{
             position: 'absolute',
             top: menuPosition.top,
@@ -93,6 +96,7 @@ const CategoriesDropdown: React.FC<CategoriesDropdownProps> = ({
       );
     },
     [
+      menuId,
       menuPosition.top,
       menuPosition.left,
       defaultInteractionType,
@@ -112,11 +116,19 @@ const CategoriesDropdown: React.FC<CategoriesDropdownProps> = ({
         setIsOpen(false);
       }
     };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        btnRef.current?.focus();
+      }
+    };
     if (isOpen) {
+      document.addEventListener('keydown', handleEscape);
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen]);
 
@@ -155,7 +167,7 @@ const CategoriesDropdown: React.FC<CategoriesDropdownProps> = ({
         className={`${styles.btnCategories} ${iconOnly ? styles.iconOnlyBtn : ''}`}
         onClick={() => setIsOpen(prev => !prev)}
         aria-expanded={isOpen}
-        aria-controls="categories-menu"
+        aria-controls={menuId}
         aria-label={iconOnly ? 'Открыть меню категорий' : 'Меню категорий'}
         role="button"
         tabIndex={0}

@@ -79,25 +79,57 @@ Production-маршрутизация известна из `DEPLOYMENT.md`, к�
 
 | Поток             | Источники и потребители                                                                                                                         |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Главная           | `fetchHomePageShowcases` → `fetchAllCatalogShowcases` → backend `/api/catalog/{UUID}` → CatalogShowcaseList → карточки                          |
-| Категория         | `CatalogId[slug]` → серверный getCategoryProducts → metadata/JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts                 |
-| Фильтры           | ProductFilters + сортировка → useFilterStore → snapshot `debounced` через 300 ms → query key → `/api/catalog/{UUID}` с повторяемым `categories` |
+| Главная           | `fetchHomePageShowcases` → getCatalogTree → корневые узлы → fetchShowcase → backend `/api/catalog/{id}` → CatalogShowcaseList → карточки                          |
+| Категория         | catalog-tree resolve ID/slug/alias → canonical redirect → getCategoryProducts по ID → JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts                 |
+| Фильтры           | ProductFilters + сортировка → useFilterStore → snapshot `debounced` через 300 ms → query key → `/api/catalog/{selectedId или parentId}` с поддеревом и price/stock/sort |
 | Пагинация         | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products`                             |
-| Категории фильтра | fetchCategories → `/api/categories` → `useQuery(['categories'])`; один источник для обоих вариантов панели                                      |
-| Поиск             | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в локальном массиве PVC                                     |
+| Категории фильтра | useCatalogTree → `/api/catalog-tree`; потомки текущего узла, выбор стабильного ID задаёт endpoint каталога                                      |
+| Поиск             | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в общем API-дереве                                     |
 | Товар             | декодирование params.id → getProduct → backend `/api/product/{id или slug}` → metadata/canonical + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии |
 | Изображения       | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl                                                               |
-| Sitemap           | CatalogInfo → backend, все страницы по 500 без фильтров → encodeURIComponent(slug или id) → дедупликация по URL; статические маршруты в sitemap.ts |
+| Sitemap           | catalog-tree → backend по ID, все страницы по 500 без фильтров → encodeURIComponent(slug или id) → дедупликация по URL; статические маршруты в sitemap.ts |
 
-Серверные getProduct/getCategoryProducts вызываются из metadata и страницы.
+Серверный getProduct вызывается из metadata и страницы; metadata категории используют productCount дерева.
 Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata и UI:
 проверяются id/name и контракт доступности ниже, необязательные поля
-нормализуются. ProductPageClient добавляет группу и подкатегорию в breadcrumbs
-только для собственного ключа CatalogInfo; неизвестная/отсутствующая группа
-оставляет цепочку главная → каталог → товар.
+нормализуются. ProductPageClient строит breadcrumbs по текущему categoryId (legacy groupId только
+при совпадении с публичным ID/slug/alias); ancestry берётся из дерева, а не
+устаревающего product.categoryPath. При отказе дерева товар остаётся читаемым,
+цепочка ограничивается главная → каталог → товар.
 Не считать их автоматически одним backend-запросом: в локальном smoke для обычного
 товара наблюдались два обращения. Это измерение Next 14, не доказательство
 поведения зафиксированного Next 15 (A-19).
+
+### Единое публичное дерево (AC-18)
+
+`shared/api/catalogTree.ts` валидирует contractVersion=1/catalogVersion и плоские
+узлы id/name/slug/aliases/parentId/sortOrder/productCount из `/api/catalog-tree`.
+Вызовы serverCatalogTree используют no-store и request-scoped React cache;
+локальный Next proxy сохраняет отказ как 503. В production API обслуживает Express.
+Backend persistent reader должен быть включён и наполнен: legacy reader возвращает
+503 для дерева. Статического fallback PVC нет.
+
+Каталог, оба меню, оба поиска, sidebar, filters, product/category breadcrumbs,
+главная и sitemap используют этот справочник. Клиенты делят React Query key
+`catalog-tree`: refetch при mount/focus и каждые 60 секунд в активной вкладке.
+Категории в constants/catalogs.ts больше не определяются (остались размеры страниц).
+Серверные запросы получают новое дерево без rebuild; клиентские списки обновляются
+по polling/focus. Category query key включает catalogVersion, чтобы перенос не
+оставлял старый состав товаров в кэше. Статический SSR snapshot не засевает новую revision.
+
+Публичные ссылки используют encoded canonical slug; ID/aliases разрешаются в 308
+с сохранением query. Изменяемый parentId задаёт текущую ancestry. Выбор фильтра
+категории использует стабильный ID в `/api/catalog/:id`: backend включает потомков,
+одноимённые разделы не смешиваются. Старый `?category=` разрешается по ID, slug,
+alias или точному имени внутри текущего поддерева. Новые ссылки используют slug.
+Пустое дерево отличается от ошибки; каталог показывает пустое состояние, API/JSON
+отказ вызывает error boundary, sitemap завершается HTTP 500 без частичного XML.
+Пустая persistent категория (total=0,totalPages=0) допустима в sitemap.
+
+Проверки: `node --test scripts/catalog-tree.test.mjs`, `npm run smoke:catalog`,
+`npm run smoke:sitemap`, `npm run smoke:product`. Режим `smoke:catalog -- --browser`
+оставляет fixture для Playwright MCP, выводит URL и loopback control endpoint;
+строка в stdin останавливает процессы. Проверки fixtures не подтверждают production.
 
 ### Публичный Product DTO (AC-17)
 
@@ -129,9 +161,9 @@ addItem защищены от добавления недоступного то
 | Место                                 | Что записано в коде                                         | Ограничение                                                           |
 | ------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
 | `/`, sitemap                          | `force-dynamic`; у главной также `revalidate=3600`          | Комментарии про ISR не гарантируют фактический cache hit              |
-| Витрины                               | `fetch(..., next: { revalidate: 3600 })`                    | Нужно проверить совместно с dynamic сегмента на целевой версии        |
+| Витрины | `cache: 'no-store'`, timeout 10 s | Дерево и товары обновляются при серверном запросе без rebuild |
 | Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`                                         | Данные запрашиваются заново; большинство запросов без явного таймаута |
-| Категории proxy                       | AbortController 10 s; при исключении 200 и пустой массив    | Сбой скрывается от React Query и пользователя                         |
+| Catalog-tree proxy | no-store, timeout 10 s, ошибка 503 | Legacy /api/categories больше не используется витриной |
 | Sitemap fetch                         | no-store + AbortSignal.timeout 30 s на запрос               | Ошибка API/пагинации → HTTP 500 без частичного XML; CDN-кэш не настроен |
 | React Query                           | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать                             |
 
@@ -173,8 +205,8 @@ Schema.org остаются прежними; SEOHead записывает JSON 
 - Основные серверные metadata: `shared/utils/seo.ts`; категория/товар используют
   `structuredDataUtils.ts`. Главная/статьи используют класс из `structuredData.ts`.
 - Breadcrumbs и избранное используют третий генератор из клиентского
-  `StructuredData.tsx`. `/catalog` и `/favorites` частично полагаются на SEOHead с
-  DOM-эффектом; для них уже есть неиспользуемые серверные генераторы metadata.
+  `StructuredData.tsx`. `/catalog` подключает серверный generateCatalogMetadata;
+  `/favorites` пока полагается на SEOHead с DOM-эффектом.
 - Информационные страницы берут sections из `FOOTER_PAGES` и используют
   InfoPageLayout; metadata читают `SEO_META`. На contact/feedback вместо формы
   показано явное сообщение о недоступности отправки и mailto/tel из COMPANY_INFO
@@ -200,7 +232,7 @@ Schema.org остаются прежними; SEOHead записывает JSON 
 | Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                    |
 | Сотрудники            | `/admin/login`, защищённые `/admin` и `/admin/catalog`; неизвестные admin paths — noindex fallback    |
 | Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`, CRUD `/api/admin/categories` и `/api/admin/attribute-definitions`; production Nginx отправляет их в Express |
-| Next API GET          | `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
+| Next API GET          | `/api/catalog-tree`, `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
 | Next API POST         | `/api/orders`, `/api/web-vitals`                                                                       |
 | Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |
 | Ссылки без реализации | `/articles/[slug]`, `/help`, `/search?q=...` в SearchAction                                            |
@@ -219,7 +251,7 @@ runtime-циклы через
 В отличие от них обратный импорт `Category` из RecursiveCategory стирается при
 транспиляции: это типовая связь, не runtime-цикл (A-17).
 
-Для изменения категории сверяй одновременно CatalogId/CatalogInfo, header search,
+Для изменения категории сверяй одновременно catalogTree, header search,
 дерево dropdown, URL страницы, product.groupId, metadata и sitemap. Для изменения
 Product проверяй обе карточки, product client, persisted stores, order payload,
 поиск и JSON-LD. Для конфигурации — `.env.example`, Dockerfile, workflow,

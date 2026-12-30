@@ -1,6 +1,7 @@
 import { getApiUrl } from '@/shared/utils/getApiUrl';
 import type { MetadataRoute } from 'next';
-import { CatalogInfo } from '@/constants/catalogs';
+import { getCatalogTree } from '@/shared/api/serverCatalogTree';
+import { catalogCategoryHref } from '@/shared/api/catalogTree';
 import { LIMIT_PRODUCTS_FOR_SEO } from '@/constants/seo';
 import { parseProduct } from '@/shared/api/parseProduct';
 
@@ -31,7 +32,10 @@ async function getCategoryProductPaths(categoryId: string): Promise<string[]> {
   const paths = new Set<string>();
   let totalPages = 1;
   for (let page = 1; page <= totalPages; page++) {
-    const url = new URL(`/api/catalog/${categoryId}`, getApiUrl());
+    const url = new URL(
+      `/api/catalog/${encodeURIComponent(categoryId)}`,
+      getApiUrl(),
+    );
     url.searchParams.set('page', String(page));
     url.searchParams.set('limit', String(LIMIT_PRODUCTS_FOR_SEO));
     const response = await fetch(url, {
@@ -50,9 +54,10 @@ async function getCategoryProductPaths(categoryId: string): Promise<string[]> {
       !Array.isArray(data?.products) ||
       data.page !== page ||
       !Number.isSafeInteger(data.totalPages) ||
-      data.totalPages < 1 ||
+      data.totalPages < 0 ||
       data.totalPages > Math.ceil(MAX_SITEMAP_URLS / LIMIT_PRODUCTS_FOR_SEO) ||
-      data.products.length === 0 ||
+      (data.products.length === 0 &&
+        !(page === 1 && data.totalPages === 0 && data.total === 0)) ||
       (page > 1 && data.totalPages !== totalPages)
     ) {
       throw new Error(
@@ -72,15 +77,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (
     process.env.NEXT_PUBLIC_BASE_URL || 'https://gelionaqua.ru'
   ).replace(/\/+$/, '');
-  const categories = Object.entries(CatalogInfo);
+  const { categories } = await getCatalogTree();
   const productPaths = await Promise.all(
-    categories.map(([id]) => getCategoryProductPaths(id)),
+    categories.map(node => getCategoryProductPaths(node.id)),
   );
   const paths = new Set([
     ...staticPaths,
-    ...categories.map(
-      ([, info]) => `/catalog/${encodeURIComponent(info.slug)}`,
-    ),
+    ...categories.map(catalogCategoryHref),
     ...productPaths.flat(),
   ]);
   if (paths.size > MAX_SITEMAP_URLS) {

@@ -1,109 +1,72 @@
 import { parseProductPage } from './parseProduct';
 import { CatalogShowcase } from '@/types/catalog';
-import { CatalogId, CatalogInfo } from '@/constants/catalogs';
+import { getCatalogTree } from './serverCatalogTree';
 import { getApiUrl } from '@/shared/utils/getApiUrl';
+import { CatalogCategory } from './catalogTree';
 
-/**
- * Загружает данные витрины для одной категории
- * @param categoryId - ID категории
- * @param limit - Количество товаров для загрузки (по умолчанию 4)
- * @returns Promise с данными витрины или null в случае ошибки
- */
-export async function fetchCatalogShowcase(
-  categoryId: string,
-  limit: number = 4,
+async function fetchShowcase(
+  category: CatalogCategory,
+  limit: number,
 ): Promise<CatalogShowcase | null> {
-  const apiUrl = getApiUrl();
-
-  const fullUrl = `${apiUrl}/api/catalog/${encodeURIComponent(categoryId)}?page=1&limit=${limit}`;
-
   try {
-    console.log(`[fetchCatalogShowcase] Fetching: ${fullUrl}`);
-
-    const response = await fetch(fullUrl, {
-      // Используем ISR (Incremental Static Regeneration)
-      // Кешируем на 1 час (3600 секунд) для оптимизации билда
-      next: { revalidate: 3600 },
-    });
-
-    if (!response.ok) {
-      console.error(
-        `[fetchCatalogShowcase] Failed to fetch catalog ${categoryId}: ${response.status} ${response.statusText}`,
-      );
-      return null;
-    }
-
+    const response = await fetch(
+      `${getApiUrl()}/api/catalog/${encodeURIComponent(category.id)}?page=1&limit=${limit}`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
     const data = parseProductPage(await response.json());
-
-    // Получаем информацию о категории из констант
-    const catalogInfo = CatalogInfo[categoryId as CatalogId];
-
-    // Формируем объект витрины
-    const showcase: CatalogShowcase = {
-      categoryId,
-      title: catalogInfo?.title || 'Каталог',
-      description: catalogInfo?.description,
-      slug: catalogInfo?.slug || categoryId,
-      imageUrl: catalogInfo?.imageUrl,
+    return {
+      categoryId: category.id,
+      title: category.name,
+      slug: category.slug,
       products: data.products,
       totalProducts: data.total,
     };
-
-    console.log(
-      `[fetchCatalogShowcase] Success for ${categoryId}: ${showcase.products.length} products`,
-    );
-    return showcase;
   } catch (error) {
-    console.error(
-      `[fetchCatalogShowcase] Error fetching catalog showcase for ${categoryId}:`,
-      error,
-    );
-    console.error(`[fetchCatalogShowcase] API URL was: ${fullUrl}`);
-    console.error(
-      `[fetchCatalogShowcase] Environment: API_BASE_URL=${process.env.API_BASE_URL}, NEXT_PUBLIC_API_BASE_URL=${process.env.NEXT_PUBLIC_API_BASE_URL}`,
-    );
+    console.error('Не удалось загрузить витрину', error);
     return null;
   }
 }
 
-/**
- * Загружает витрины для всех доступных категорий
- * @param categoryIds - Массив ID категорий для загрузки
- * @param itemsPerShowcase - Количество товаров в каждой витрине
- * @returns Promise с массивом витрин (фильтрует неудачные загрузки)
- */
+export async function fetchCatalogShowcase(categoryId: string, limit = 4) {
+  const tree = await getCatalogTree();
+  const category = tree.categories.find(node => node.id === categoryId);
+  return category ? fetchShowcase(category, limit) : null;
+}
+
 export async function fetchAllCatalogShowcases(
   categoryIds: string[],
-  itemsPerShowcase: number = 4,
+  itemsPerShowcase = 4,
+) {
+  const tree = await getCatalogTree();
+  const showcases = await Promise.all(
+    tree.categories
+      .filter(node => categoryIds.includes(node.id))
+      .map(node => fetchShowcase(node, itemsPerShowcase)),
+  );
+  return showcases.filter(
+    (showcase): showcase is CatalogShowcase => showcase !== null,
+  );
+}
+
+export async function fetchHomePageShowcases(
+  itemsPerShowcase = 4,
 ): Promise<CatalogShowcase[]> {
   try {
-    // Параллельная загрузка всех витрин
-    const showcasePromises = categoryIds.map(categoryId =>
-      fetchCatalogShowcase(categoryId, itemsPerShowcase),
+    const tree = await getCatalogTree();
+    const showcases = await Promise.all(
+      tree.categories
+        .filter(node => node.parentId === null)
+        .map(node => fetchShowcase(node, itemsPerShowcase)),
     );
-
-    const showcases = await Promise.all(showcasePromises);
-
-    // Фильтруем null значения (неудачные загрузки)
     return showcases.filter(
       (showcase): showcase is CatalogShowcase => showcase !== null,
     );
   } catch (error) {
-    console.error('Error fetching all catalog showcases:', error);
+    console.error('Каталог временно недоступен', error);
     return [];
   }
-}
-
-/**
- * Загружает витрины для главной страницы (используя предопределенные категории)
- * @param itemsPerShowcase - Количество товаров в каждой витрине
- * @returns Promise с массивом витрин
- */
-export async function fetchHomePageShowcases(
-  itemsPerShowcase: number = 4,
-): Promise<CatalogShowcase[]> {
-  // Получаем все доступные категории из констант
-  const categoryIds = Object.values(CatalogId);
-
-  return fetchAllCatalogShowcases(categoryIds, itemsPerShowcase);
 }

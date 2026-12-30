@@ -11,7 +11,13 @@ import {
 } from '@/shared/utils/productAvailability';
 import QuantityToggleButton from '@/shared/components/quantityToggleButton/QuantityToggleButton';
 import Breadcrumbs from '@/shared/components/seo/Breadcrumbs';
-import { CatalogInfo } from '@/constants/catalogs';
+import {
+  CatalogTree,
+  catalogCategoryPath,
+  catalogCategoryHref,
+  resolveCatalogCategory,
+} from '@/shared/api/catalogTree';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
 import { useProductTracking } from '@/hooks/useAnalyticsTracking';
 
 /**
@@ -21,7 +27,13 @@ import { useProductTracking } from '@/hooks/useAnalyticsTracking';
  * Аналитика:
  * - Отслеживает просмотр товара при загрузке страницы
  */
-const ProductPageClient = ({ product }: { product: Product }) => {
+const ProductPageClient = ({
+  product,
+  initialTree,
+}: {
+  product: Product;
+  initialTree?: CatalogTree;
+}) => {
   const { trackProductView } = useProductTracking();
 
   // Отслеживаем просмотр товара при загрузке страницы
@@ -34,28 +46,19 @@ const ProductPageClient = ({ product }: { product: Product }) => {
   const gallery = product.gallery || [];
   const activeImage = gallery[selectedImage] || gallery[0];
 
-  const productGroup =
-    typeof product.groupId === 'string' &&
-    Object.hasOwn(CatalogInfo, product.groupId)
-      ? CatalogInfo[product.groupId]
-      : undefined;
+  const { data: tree = initialTree } = useCatalogTree(initialTree);
+  const selectedCategory =
+    tree &&
+    resolveCatalogCategory(tree, product.categoryId || product.groupId || '');
+  const path =
+    tree && selectedCategory
+      ? catalogCategoryPath(tree, selectedCategory.id)
+      : [];
 
   const breadcrumbItems = [
     { name: 'Главная', href: '/' },
     { name: 'Каталог', href: '/catalog' },
-    ...(productGroup
-      ? [
-          { name: productGroup.title, href: `/catalog/${productGroup.slug}` },
-          ...(product.category
-            ? [
-                {
-                  name: product.category,
-                  href: `/catalog/${productGroup.slug}?category=${encodeURIComponent(product.category)}`,
-                },
-              ]
-            : []),
-        ]
-      : []),
+    ...path.map(node => ({ name: node.name, href: catalogCategoryHref(node) })),
     {
       name: product.name,
       href: `/product/${encodeURIComponent(product.slug || product.id)}`,

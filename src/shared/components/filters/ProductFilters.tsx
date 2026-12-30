@@ -2,11 +2,12 @@
 
 import React from 'react';
 import styles from './ProductFilters.module.scss';
-import { fetchCategories } from '@/shared/api/fetchCategories';
-import { useQuery } from '@tanstack/react-query';
+import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
+import { catalogCategoryPath } from '@/shared/api/catalogTree';
 import { IS_CATEGORY_MULTISELECT_ENABLED } from '@/constants/featureFlags';
 
 interface ProductFiltersProps {
+  categoryId: string;
   priceRange: {
     min: number;
     max: number;
@@ -19,6 +20,7 @@ interface ProductFiltersProps {
 }
 
 const ProductFilters: React.FC<ProductFiltersProps> = ({
+  categoryId,
   priceRange,
   inStock,
   selectedCategories,
@@ -26,14 +28,13 @@ const ProductFilters: React.FC<ProductFiltersProps> = ({
   onStockChange,
   onCategoryChange,
 }) => {
-  const {
-    data: categories = [],
-    isLoading,
-    isError,
-  } = useQuery<string[], Error>({
-    queryKey: ['categories'],
-    queryFn: fetchCategories,
-  });
+  const { data: tree, isPending: isLoading, isError } = useCatalogTree();
+  const categories =
+    tree?.categories.filter(node =>
+      catalogCategoryPath(tree, node.id).some(
+        ancestor => ancestor.id === categoryId,
+      ),
+    ) ?? [];
 
   const handleChangeCategory = (product: string, checked?: boolean) => {
     if (IS_CATEGORY_MULTISELECT_ENABLED) {
@@ -104,20 +105,25 @@ const ProductFilters: React.FC<ProductFiltersProps> = ({
         {isError && <p className={styles.error}>Ошибка при загрузке</p>}
         {!isLoading && !isError && (
           <ul className={styles.categoryList}>
-            {categories.map(product => {
+            {categories.map(node => {
+              const product = node.id;
               const isSelected = IS_CATEGORY_MULTISELECT_ENABLED
                 ? selectedCategories.includes(product)
                 : selectedCategories[0] === product;
 
               return (
-                <li key={product} className={styles.categoryItem}>
+                <li key={node.id} className={styles.categoryItem}>
                   <button
                     type="button"
                     className={`${styles.categoryBtn} ${isSelected ? styles.active : ''}`}
                     aria-pressed={isSelected}
                     onClick={() => handleChangeCategory(product, !isSelected)}
                   >
-                    {product}
+                    {tree
+                      ? catalogCategoryPath(tree, node.id)
+                          .map(category => category.name)
+                          .join(' / ')
+                      : product}
                   </button>
                 </li>
               );
