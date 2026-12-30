@@ -6,7 +6,15 @@ const privateHeaders = {
 };
 
 // Development transport only. Production Nginx sends /api/ straight to Express.
-export async function proxyAdmin(request: Request, endpoint: 'me' | 'session') {
+type AdminEndpoint =
+  | 'me'
+  | 'session'
+  | 'categories'
+  | 'attribute-definitions'
+  | `categories/${string}`
+  | `attribute-definitions/${string}`;
+
+export async function proxyAdmin(request: Request, endpoint: AdminEndpoint) {
   const headers = new Headers();
   for (const name of [
     'Cookie',
@@ -25,7 +33,7 @@ export async function proxyAdmin(request: Request, endpoint: 'me' | 'session') {
       {
         method: request.method,
         headers,
-        ...(request.method === 'POST'
+        ...(['POST', 'PATCH', 'DELETE'].includes(request.method)
           ? { body: request.body, duplex: 'half' as const }
           : {}),
         cache: 'no-store',

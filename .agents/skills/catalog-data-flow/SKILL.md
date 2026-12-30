@@ -12,6 +12,11 @@ description: Изменение каталога, поиска, карточки
 
 ## Найти всю цепочку изменения
 
+- Admin справочники: `/admin/catalog` → CatalogReferences → adminReferences.ts →
+  staff categories/attribute-definitions API AC-04. Стабильные IDs/revision,
+  согласованная пагинация и ошибки ссылок: [AC-16](../../admin-catalog-references.md).
+  Не заменяй admin registry публичным catalog-tree: inactive узлы тоже нужны редактору.
+
 - Категория: `src/app/(storefront)/catalog/[category]/page.tsx` → CategoryPageClient →
   useCategoryProducts → локальный Next proxy / внешний backend.
 - Фильтры: `src/stores/useFilterStore.ts` → snapshot `debounced` → query key;
