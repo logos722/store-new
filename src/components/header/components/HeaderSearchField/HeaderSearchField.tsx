@@ -6,6 +6,8 @@ import { SearchCategory, SearchResult } from '@/types/search';
 import styles from './HeaderSearchField.module.scss';
 import { useDebounce } from '../../hooks/useDebounce';
 import { Product } from '@/types/product';
+import { parseProductSearch } from '@/shared/api/parseProduct';
+import { productAvailabilityText } from '@/shared/utils/productAvailability';
 
 const categories: SearchCategory[] = [{ id: 'pvc', name: 'ПВХ', slug: 'PVC' }];
 
@@ -57,9 +59,9 @@ const HeaderSearchField = () => {
         console.error('Search API error', res.status);
         return [];
       }
-      const data: { query: string; results: Product[] } = await res.json();
+      const data: unknown = await res.json();
 
-      return data.results || [];
+      return parseProductSearch(data);
     } catch (error) {
       console.error('Ошибка при поиске продуктов:', error);
       return [];
@@ -88,7 +90,7 @@ const HeaderSearchField = () => {
   // Обработчик выбора результата
   const handleSelect = (type: 'product' | 'category', item: SearchItem) => {
     if (type === 'product') {
-      router.push(`/product/${item.slug}`);
+      router.push(`/product/${encodeURIComponent(item.slug || item.id)}`);
     } else {
       router.push(`/catalog/${item.slug}`);
     }
@@ -141,6 +143,7 @@ const HeaderSearchField = () => {
                       onClick={() => handleSelect('product', product)}
                     >
                       {product.name}
+                      <small> · {productAvailabilityText(product)}</small>
                     </div>
                   ))}
                 </div>

@@ -2,22 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { Product } from '@/types/product';
 
-interface FavoriteProduct {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  price: number;
-  image: string | import('next/image').StaticImageData;
-  category: string;
-  stock: number;
-  quantity: number;
-  [key: string]:
-    | string
-    | number
-    | import('next/image').StaticImageData
-    | boolean;
-}
+type FavoriteProduct = Product;
 
 interface FavoritesState {
   // Массив полных объектов товаров
@@ -46,17 +31,7 @@ export const useFavoritesStore = create<FavoritesState>()(
           return;
         }
 
-        const favoriteProduct: FavoriteProduct = {
-          id: product.id,
-          name: product.name,
-          slug: product.slug as string,
-          description: product.description,
-          price: product.price,
-          image: product.image,
-          category: product.category,
-          stock: product.stock,
-          quantity: product.quantity,
-        };
+        const favoriteProduct: FavoriteProduct = { ...product };
 
         set(state => ({
           products: [...state.products, favoriteProduct],

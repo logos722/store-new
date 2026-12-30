@@ -44,6 +44,13 @@ JSON-LD. Клиентский DOM может скрывать отсутстви
 изображение в строку. Убедись, что локальный ресурс существует, а внешний адрес
 не содержит внутренний Docker hostname.
 
+Product и Collection JSON-LD используют общий `structuredDataUtils.ts`, включая
+обёртки legacy/client генераторов. При unavailable/price=null Offer отсутствует;
+для доступного товара stock=0 используется BackOrder. Metadata не должны
+содержать price amount/currency или обещание покупки недоступного товара.
+Product schema включает опубликованную gallery, metadata используют главное
+фото. Сверяй эти состояния через product-contract tests и raw HTML smoke.
+
 Sitemap загружает все страницы каждой категории из CatalogInfo по 500 товаров,
 без фильтров цены и наличия. URL товара использует encodeURIComponent(slug || id),
 как canonical в seo.ts; дедупликация по URL.

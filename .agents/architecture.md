@@ -91,13 +91,38 @@ Production-маршрутизация известна из `DEPLOYMENT.md`, к�
 
 Серверные getProduct/getCategoryProducts вызываются из metadata и страницы.
 Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata и UI:
-проверяются id/name, конечные числовые price/stock, необязательные поля
+проверяются id/name и контракт доступности ниже, необязательные поля
 нормализуются. ProductPageClient добавляет группу и подкатегорию в breadcrumbs
 только для собственного ключа CatalogInfo; неизвестная/отсутствующая группа
 оставляет цепочку главная → каталог → товар.
 Не считать их автоматически одним backend-запросом: в локальном smoke для обычного
 товара наблюдались два обращения. Это измерение Next 14, не доказательство
 поведения зафиксированного Next 15 (A-19).
+
+### Публичный Product DTO (AC-17)
+
+`shared/api/parseProduct.ts` нормализует legacy и persistent DTO из detail,
+категории (SSR/React Query), витрин и обоих поисков; sitemap использует ту же
+проверку товара. `types/product.ts` описывает nullable price, доступность,
+артикул, галерею, categoryId/categoryPath, типизированные attributes и готовые
+подписи characteristics из backend. Главное фото — первый элемент gallery.
+Backend reader возвращает только published content; frontend дополнительно
+отклоняет явные draft DTO, не запрашивая staff/preview API.
+
+`shared/utils/productAvailability.ts` задаёт общее правило покупки. Состояние
+unavailable скрывает цену и покупку, сохраняя страницу/URL. Нулевой остаток
+доступного товара отображается как заявка менеджеру. QuantityToggleButton и
+addItem защищены от добавления недоступного товара; CartItem сохраняет числовую
+цену. Избранное сохраняет полный снимок Product, старые записи без новых полей
+поддерживаются. Обновление persisted snapshots и серверная проверка нового
+каталога в заказе относятся к AC-19 и здесь не реализованы.
+
+Генераторы Product/Collection JSON-LD делегируют `structuredDataUtils.ts`:
+недоступный товар без Offer, нулевой остаток с BackOrder; metadata не публикуют
+цену unavailable. Галерея используется в Product JSON-LD, первое фото — в OG.
+Регрессии: `scripts/product-contract.test.mjs`, `npm run smoke:product`;
+`node scripts/smoke-product.mjs --browser` оставляет локальные fixture-серверы
+для Playwright MCP, выводит URL и завершает их после строки в stdin.
 
 ### Кэширование
 

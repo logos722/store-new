@@ -21,29 +21,111 @@ const fixtures = {
     category: null,
   },
   invalid: { price: '12.50' },
+  'erp-missing': {
+    price: null,
+    stock: null,
+    canPurchase: false,
+    reason: 'ERP_MISSING',
+    availability: 'unavailable',
+  },
+  'invalid-erp': {
+    price: null,
+    stock: null,
+    canPurchase: false,
+    reason: 'INVALID_ERP_DATA',
+    availability: 'unavailable',
+  },
+  'on-request': {
+    price: 42,
+    stock: 0,
+    canPurchase: true,
+    reason: null,
+    availability: 'on_request',
+  },
+  published: {
+    canPurchase: true,
+    reason: null,
+    availability: 'available',
+    article: 'ART-17',
+    categoryId: 'leaf',
+    categoryPath: ['root', 'leaf'],
+    gallery: [
+      { id: 'one', url: '/Placeholred_One.webp', alt: 'Главное фото' },
+      { id: 'two', url: '/web-app-manifest-512x512.png', alt: 'Второе фото' },
+    ],
+    attributes: [
+      { definitionId: 'diameter', type: 'number', value: 25, unit: 'мм' },
+      { definitionId: 'material', type: 'enum', value: 'pvc' },
+      { definitionId: 'reinforced', type: 'bool', value: false },
+      { definitionId: 'series', type: 'text', value: 'A' },
+    ],
+    characteristics: {
+      Диаметр: '25 мм',
+      Материал: 'ПВХ',
+      Армированная: 'Нет',
+      Серия: 'A',
+    },
+  },
+  'draft-leak': { status: 'draft' },
+  'legacy-zero': { stock: 0 },
+  'legacy-id-only': { slug: null },
+  empty: {
+    gallery: null,
+    attributes: null,
+    characteristics: null,
+    categoryPath: null,
+  },
 };
 const backend = createServer((req, res) => {
-  const id = decodeURIComponent(
-    new URL(req.url, 'http://localhost').pathname.split('/').pop(),
-  );
+  const url = new URL(req.url, 'http://localhost');
+  const id = decodeURIComponent(url.pathname.split('/').pop());
+  const product = id => ({
+    id,
+    slug: id,
+    name: `Fixture ${id}`,
+    price: 12.5,
+    stock: 7,
+    description: 'Smoke product',
+    category: 'Трубы & фитинги',
+    image: null,
+    ...fixtures[id],
+  });
+  if (
+    url.pathname === '/api/search' ||
+    url.pathname.startsWith('/api/catalog/')
+  ) {
+    const products = ['published', 'erp-missing', 'on-request'].map(product);
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify(
+        url.pathname === '/api/search'
+          ? { query: url.searchParams.get('query'), results: products }
+          : {
+              category: id,
+              products,
+              page: 1,
+              totalPages: 1,
+              total: products.length,
+            },
+      ),
+    );
+    return;
+  }
+  if (url.pathname === '/api/categories') {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ categories: ['Трубы & фитинги'] }));
+    return;
+  }
   res.setHeader('Content-Type', 'application/json');
+  if (id === 'published-id') {
+    res.end(JSON.stringify(product('published')));
+    return;
+  }
   if (!Object.hasOwn(fixtures, id)) {
     res.writeHead(404).end('{}');
     return;
   }
-  res.end(
-    JSON.stringify({
-      id,
-      slug: id,
-      name: `Fixture ${id}`,
-      price: 12.5,
-      stock: 7,
-      description: 'Smoke product',
-      category: 'Трубы & фитинги',
-      image: null,
-      ...fixtures[id],
-    }),
-  );
+  res.end(JSON.stringify(product(id)));
 });
 await new Promise(resolve => backend.listen(0, '127.0.0.1', resolve));
 
@@ -103,13 +185,13 @@ try {
       signal: AbortSignal.timeout(15000),
     });
     const html = await response.text();
-    if (id === 'invalid') {
+    if (id === 'invalid' || id === 'draft-leak') {
       assert.equal(
         response.status,
         404,
         'Invalid price DTO must not render a product',
       );
-      assert.ok(!html.includes('<h1>Fixture invalid</h1>'));
+      assert.ok(!html.includes(`<h1>Fixture ${id}</h1>`));
       console.log('PASS invalid DTO rejected');
       continue;
     }
@@ -118,7 +200,28 @@ try {
       html.includes(`<h1>Fixture ${id}</h1>`),
       `${id}: product missing`,
     );
-    assert.ok(html.includes('12.50'), `${id}: price missing`);
+    const unavailable = ['erp-missing', 'invalid-erp'].includes(id);
+    if (unavailable) {
+      assert.ok(html.includes('Товар недоступен'));
+      assert.ok(!html.includes('product:price:amount'));
+      assert.ok(!html.includes('Цена: null'));
+      assert.ok(!html.includes('Добавить в корзину'));
+      assert.ok(!html.includes('Оставить заявку'));
+      assert.ok(!html.includes('0.00'));
+    } else {
+      assert.ok(
+        html.includes(id === 'on-request' ? '42.00' : '12.50'),
+        `${id}: price missing`,
+      );
+    }
+    if (id === 'published') {
+      for (const text of ['ART-17', '25 мм', 'ПВХ', 'Главное фото', 'Фото 2'])
+        assert.ok(html.includes(text), text);
+    }
+    if (id === 'on-request' || id === 'legacy-zero') {
+      assert.ok(html.includes('Оставить заявку'));
+      assert.ok(!html.includes('В наличии (0 шт.)'));
+    }
     const nav = html.match(
       /<nav[^>]*aria-label="Навигация по сайту"[^>]*>([\s\S]*?)<\/nav>/,
     )?.[1];
@@ -143,12 +246,62 @@ try {
       .map(match => JSON.parse(match[1]))
       .find(schema => schema['@type'] === 'Product');
     assert.equal(productSchema?.name, `Fixture ${id}`);
+    if (unavailable) assert.equal(productSchema.offers, undefined);
+    else
+      assert.equal(
+        productSchema.offers.availability,
+        ['on-request', 'legacy-zero'].includes(id)
+          ? 'https://schema.org/BackOrder'
+          : 'https://schema.org/InStock',
+      );
+    if (id === 'published') assert.equal(productSchema.image.length, 2);
     if (id === 'known') {
       assert.equal(productSchema.description, fixtures.known.description);
       assert.ok(!html.includes('<script>alert("json-ld-fixture")</script>'));
     }
     assert.ok(html.includes(`<title>Fixture ${id}`), `${id}: metadata missing`);
     console.log(`PASS ${id}: product, metadata, JSON-LD and breadcrumbs`);
+  }
+  const draft = await fetch(`${baseUrl}/product/draft`);
+  assert.equal(
+    draft.status,
+    404,
+    'Unpublished product is absent from public backend',
+  );
+  const alias = await fetch(`${baseUrl}/product/published-id`, {
+    redirect: 'manual',
+  });
+  assert.equal(alias.status, 308);
+  assert.equal(alias.headers.get('location'), '/product/published');
+  const category = await fetch(`${baseUrl}/catalog/PVC`);
+  assert.equal(category.status, 200);
+  const categoryHtml = await category.text();
+  const collection = [
+    ...categoryHtml.matchAll(
+      /<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+    ),
+  ]
+    .map(match => JSON.parse(match[1]))
+    .find(schema => schema['@type'] === 'CollectionPage');
+  const listed = collection.mainEntity.itemListElement;
+  assert.equal(listed.length, 3);
+  assert.equal(
+    listed.find(product => product.name === 'Fixture erp-missing').offers,
+    undefined,
+  );
+  assert.equal(
+    listed.find(product => product.name === 'Fixture on-request').offers
+      .availability,
+    'https://schema.org/BackOrder',
+  );
+  console.log(
+    'PASS legacy ID redirect, draft 404 and category SSR with nullable prices',
+  );
+  if (process.argv.includes('--browser')) {
+    console.log(`BROWSER_FIXTURE_URL=${baseUrl}`);
+    console.log('Send a newline to stop fixture servers.');
+    await new Promise(resolve => process.stdin.once('data', resolve));
+    process.stdin.pause();
   }
 } finally {
   const exited = once(next, 'exit');

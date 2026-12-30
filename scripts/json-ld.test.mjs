@@ -23,6 +23,15 @@ function load(relative, dependencies = {}) {
   return exports;
 }
 const serializer = load('../src/shared/utils/serializeJsonLd.ts');
+const availability = load('../src/shared/utils/productAvailability.ts');
+const seo = load('../src/shared/utils/seo.ts', {
+  './serializeJsonLd': serializer,
+  './productAvailability': availability,
+});
+const productSchemas = load('../src/shared/utils/structuredDataUtils.ts', {
+  './seo': seo,
+  './productAvailability': availability,
+});
 const payload = {
   '@context': 'https://schema.org',
   '@type': 'Product',
@@ -40,6 +49,7 @@ test('JSON-LD serialization preserves data without HTML opening delimiters', () 
 for (const name of ['ServerStructuredData', 'StructuredData']) {
   const Component = load(`../src/shared/components/seo/${name}.tsx`, {
     '../../utils/serializeJsonLd': serializer,
+    '../../utils/structuredDataUtils': productSchemas,
   }).default;
   test(`${name}: hostile strings stay in one script per schema`, () => {
     for (const data of [
@@ -70,6 +80,7 @@ for (const name of ['ServerStructuredData', 'StructuredData']) {
 test('legacy generateJSONLD entry point uses HTML-safe serialization', () => {
   const { generateJSONLD } = load('../src/shared/utils/seo.ts', {
     './serializeJsonLd': serializer,
+    './productAvailability': availability,
   });
   assert.equal(generateJSONLD(payload), serializer.serializeJsonLd(payload));
 });

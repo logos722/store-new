@@ -21,6 +21,14 @@ OrderModal, mobile badges. Количество обновляется из ра
 `products` и `ids` дублируют информацию; проверь их согласованность при изменении
 actions и сохранённого формата. Снимки товаров могут содержать старые цены и остатки.
 
+AC-17 сохраняет полный Product в избранном и поддерживает старые записи без
+новых полей. QuantityToggleButton/addItem учитывают canPurchase/reason и nullable
+price, а CartItem сохраняет числовую цену. Нулевой остаток допускает добавление
+заявки. Автообновление persisted снимков, все quantity/checkout callers и
+серверная проверка persistent-каталога остаются объёмом AC-19; наличие локального
+snapshot не подтверждает текущую доступность. Детали —
+[архитектура](../../architecture.md#публичный-product-dto-ac-17).
+
 Фильтры: отдельный неперсистентный store, snapshot через 300 ms. Для его query keys
 и URL используй [catalog-data-flow](../catalog-data-flow/SKILL.md).
 

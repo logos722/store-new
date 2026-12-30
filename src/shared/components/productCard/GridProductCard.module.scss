@@ -147,7 +147,7 @@
 }
 
 .productLink::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -177,4 +177,10 @@
     transform: translate(-50%, -50%) scale(15);
     opacity: 0;
   }
+}
+
+.availability {
+  margin: 0 16px 12px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }

@@ -16,11 +16,13 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 
   .image {
-    object-fit: cover;
+    object-fit: contain;
   }
 }
 
 .productInfo {
+  min-width: 0;
+  overflow-wrap: anywhere;
   h1 {
     font-size: 2rem;
     color: #333;
@@ -101,5 +103,47 @@
 
   .productImage {
     height: 200px;
+  }
+}
+
+.thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+
+  button {
+    padding: 2px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    background: white;
+
+    &[aria-pressed='true'] {
+      border-color: $primary-color;
+    }
+
+    img {
+      object-fit: contain;
+    }
+  }
+}
+
+.characteristics {
+  margin: 16px 0;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  dt {
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 }

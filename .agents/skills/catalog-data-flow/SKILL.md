@@ -52,10 +52,17 @@ sort=name-asc, PAGE_SIZE=20. `initialData` допускается только �
 cache headers и количество запросов на целевой версии Next. Существующие
 комментарии про ISR не подтверждают выбранную стратегию.
 
-Product endpoint проверяется через `shared/api/parseProduct.ts` до metadata/UI.
-Неизвестный или отсутствующий groupId допустим: breadcrumbs пропускают группу и
+Все публичные загрузчики Product используют `shared/api/parseProduct.ts`:
+parseProduct (detail/sitemap), parseProductPage (SSR, React Query, витрины),
+parseProductSearch (desktop/mobile). Legacy optional/null поля поддерживаются;
+новые gallery/attributes/categoryPath валидируются до UI. Отсутствие цены
+сохраняется как null. Публичный backend обязан исключать draft; явный draft DTO
+также отклоняется парсером. Не используй staff DTO для публичного SSR.
+Неизвестный/отсутствующий groupId допустим: breadcrumbs пропускают группу и
 подкатегорию; CatalogInfo разрешается только по собственным ключам реестра.
-Проверка production SSR с fixtures — `npm run build` → `npm run smoke:product`.
+При изменении контракта расширяй `scripts/product-contract.test.mjs` и
+`npm run smoke:product` после build. Состояния и границы AC-17/19 описаны в
+[архитектуре](../../architecture.md#публичный-product-dto-ac-17).
 
 Не расширяй небезопасные допущения: сбой backend маскируется как 404,
 image loader неправильно соединяет относительные пути. Если изменение касается

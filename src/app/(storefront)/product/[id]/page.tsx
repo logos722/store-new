@@ -84,7 +84,7 @@ export default async function ProductPage({ params }: PageProps) {
       )}
 
       {/* Клиентский компонент с интерактивностью */}
-      <ProductPageClient product={product} />
+      <ProductPageClient key={product.id} product={product} />
     </>
   );
 }

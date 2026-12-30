@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Container from '@/shared/components/container/Container';
 import { Product } from '@/types/product';
 import styles from './ProductPage.module.scss';
-import { QuantityToggleButton } from '@/shared/components';
+import {
+  canPurchaseProduct,
+  productAvailabilityText,
+} from '@/shared/utils/productAvailability';
+import QuantityToggleButton from '@/shared/components/quantityToggleButton/QuantityToggleButton';
 import Breadcrumbs from '@/shared/components/seo/Breadcrumbs';
 import { CatalogInfo } from '@/constants/catalogs';
 import { useProductTracking } from '@/hooks/useAnalyticsTracking';
@@ -26,17 +30,9 @@ const ProductPageClient = ({ product }: { product: Product }) => {
       trackProductView(product);
     }
   }, [product, trackProductView]);
-  const getStock = () => {
-    if (product.stock >= 5) {
-      return <span className={styles.inStock}>В наличии больше 5 шт.</span>;
-    } else if (product.stock < 5) {
-      return (
-        <span className={styles.inStock}>В наличии ({product.stock} шт.)</span>
-      );
-    } else {
-      return <span className={styles.outOfStock}>Нет в наличии</span>;
-    }
-  };
+  const [selectedImage, setSelectedImage] = useState(0);
+  const gallery = product.gallery || [];
+  const activeImage = gallery[selectedImage] || gallery[0];
 
   const productGroup =
     typeof product.groupId === 'string' &&
@@ -72,23 +68,75 @@ const ProductPageClient = ({ product }: { product: Product }) => {
       <Breadcrumbs items={breadcrumbItems} />
 
       <div className={styles.productPage}>
-        <div className={styles.productImage}>
-          <Image
-            src={product.image ?? '/Placeholred_One.webp'}
-            alt={product.name}
-            fill
-            priority
-            sizes="(max-width: 768px) 100vw, 50vw"
-            className={styles.image}
-          />
-        </div>
+        <div>
+          <div className={styles.productImage}>
+            <Image
+              src={activeImage?.url || product.image}
+              alt={activeImage?.alt || product.name}
+              fill
+              priority
+              sizes="(max-width: 768px) 100vw, 50vw"
+              className={styles.image}
+            />
+          </div>
 
+          {gallery.length > 1 && (
+            <div
+              className={styles.thumbnails}
+              role="group"
+              aria-label="Фотографии товара"
+            >
+              {gallery.map((image, index) => (
+                <button
+                  key={image.id}
+                  type="button"
+                  aria-label={`Фото ${index + 1}`}
+                  aria-pressed={selectedImage === index}
+                  onClick={() => setSelectedImage(index)}
+                >
+                  <Image
+                    src={image.url}
+                    alt={image.alt || product.name}
+                    width={72}
+                    height={72}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className={styles.productInfo}>
           <h1>{product.name}</h1>
-          <p className={styles.price}>{product.price.toFixed(2)} ₽</p>
+          {product.article && <p>Артикул: {product.article}</p>}
+          {canPurchaseProduct(product) && (
+            <p className={styles.price}>{product.price.toFixed(2)} ₽</p>
+          )}
           <p className={styles.description}>{product.description}</p>
 
-          <div className={styles.stock}>{getStock()}</div>
+          <div className={styles.stock}>
+            <span
+              className={
+                canPurchaseProduct(product) ? styles.inStock : styles.outOfStock
+              }
+            >
+              {productAvailabilityText(product)}
+            </span>
+          </div>
+          {Object.keys(product.characteristics || {}).length > 0 && (
+            <section aria-label="Характеристики">
+              <h2>Характеристики</h2>
+              <dl className={styles.characteristics}>
+                {Object.entries(product.characteristics || {}).map(
+                  ([name, value]) => (
+                    <div key={name}>
+                      <dt>{name}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ),
+                )}
+              </dl>
+            </section>
+          )}
 
           <div className={styles.actions}>
             <QuantityToggleButton product={product} />

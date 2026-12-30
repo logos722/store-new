@@ -4,6 +4,10 @@ import React, { useRef } from 'react';
 import Image from 'next/image';
 import { FaHeart, FaStar, FaStarHalfAlt, FaRegStar } from 'react-icons/fa';
 import { Product } from '@/types/product';
+import {
+  canPurchaseProduct,
+  productAvailabilityText,
+} from '@/shared/utils/productAvailability';
 import styles from './GridProductCard.module.scss';
 import QuantityToggleButton from '../quantityToggleButton/QuantityToggleButton';
 import { useFavoritesStore } from '@/store/useFavoritesStore';
@@ -27,7 +31,7 @@ const GridProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const toggleFavorite = useFavoritesStore(s => s.toggleFavorite);
   const isFavorite = useFavoritesStore(s => s.isFavorite(product.id));
-  const href = `/product/${product.slug || product.id}`;
+  const href = `/product/${encodeURIComponent(product.slug || product.id)}`;
 
   // Ref для элемента заголовка, используется для определения truncation
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -108,13 +112,20 @@ const GridProductCard: React.FC<ProductCardProps> = ({
           </h3>
         </Tooltip>
         <div className={styles.meta}>
-          <span className={styles.price}>{product.price.toFixed(2)} ₽</span>
+          <span className={styles.price}>
+            {canPurchaseProduct(product) && product.price !== null
+              ? `${product.price.toFixed(2)} ₽`
+              : 'Товар недоступен'}
+          </span>
           <div className={styles.rating}>
             {stars}{' '}
             <span className={styles.count}>({product.ratingCount ?? 0})</span>
           </div>
         </div>
       </div>
+      <p className={styles.availability}>
+        {canPurchaseProduct(product) ? productAvailabilityText(product) : ''}
+      </p>
       <div className={styles.buttonWraper}>
         <QuantityToggleButton product={product} />
       </div>
