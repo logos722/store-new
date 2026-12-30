@@ -12,6 +12,7 @@ import {
 import ServerStructuredData from '@/shared/components/seo/ServerStructuredData';
 import CategoryPageClient from './CategoryPageClient';
 import { Product } from '@/types/product';
+import { parseProductPage } from '@/shared/api/parseProduct';
 
 /**
  * Серверный компонент страницы категории
@@ -74,7 +75,7 @@ async function getCategoryProducts(
       return null;
     }
 
-    const data = await res.json();
+    const data = parseProductPage(await res.json());
 
     return data;
   } catch (error) {

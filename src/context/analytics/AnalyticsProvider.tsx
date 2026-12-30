@@ -346,7 +346,7 @@ export function AnalyticsProvider({
                       {
                         id: product.id,
                         name: product.name,
-                        price: product.price,
+                        price: product.price ?? undefined,
                         brand: product.brand || 'Гелион',
                         category: product.category,
                       },
@@ -365,14 +365,14 @@ export function AnalyticsProvider({
           try {
             window.gtag('event', 'view_item', {
               currency,
-              value: product.price,
+              value: product.price ?? undefined,
               items: [
                 {
                   item_id: product.id,
                   item_name: product.name,
                   item_brand: product.brand || 'Гелион',
                   item_category: product.category,
-                  price: product.price,
+                  price: product.price ?? undefined,
                 },
               ],
             });
@@ -412,7 +412,7 @@ export function AnalyticsProvider({
                       {
                         id: product.id,
                         name: product.name,
-                        price: product.price,
+                        price: product.price ?? undefined,
                         brand: product.brand || 'Гелион',
                         category: product.category,
                         quantity,
@@ -432,14 +432,15 @@ export function AnalyticsProvider({
           try {
             window.gtag('event', 'add_to_cart', {
               currency,
-              value: product.price * quantity,
+              value:
+                product.price === null ? undefined : product.price * quantity,
               items: [
                 {
                   item_id: product.id,
                   item_name: product.name,
                   item_brand: product.brand || 'Гелион',
                   item_category: product.category,
-                  price: product.price,
+                  price: product.price ?? undefined,
                   quantity,
                 },
               ],
@@ -480,7 +481,7 @@ export function AnalyticsProvider({
                       {
                         id: product.id,
                         name: product.name,
-                        price: product.price,
+                        price: product.price ?? undefined,
                         brand: product.brand || 'Гелион',
                         category: product.category,
                         quantity,
@@ -500,14 +501,15 @@ export function AnalyticsProvider({
           try {
             window.gtag('event', 'remove_from_cart', {
               currency,
-              value: product.price * quantity,
+              value:
+                product.price === null ? undefined : product.price * quantity,
               items: [
                 {
                   item_id: product.id,
                   item_name: product.name,
                   item_brand: product.brand || 'Гелион',
                   item_category: product.category,
-                  price: product.price,
+                  price: product.price ?? undefined,
                   quantity,
                 },
               ],

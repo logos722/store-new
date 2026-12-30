@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Product } from '@/types/product';
+import { canPurchaseProduct } from '@/shared/utils/productAvailability';
 import styles from './QuantityToggleButton.module.scss';
 import { useCartStore } from '@/stores/useCartStore';
 import { useCartTracking } from '@/hooks/useAnalyticsTracking';
@@ -38,6 +39,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   // Обработчик добавления товара в корзину
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canPurchaseProduct(product)) return;
     addToCart(product);
     trackAddToCart(product, 1);
   };
@@ -46,6 +48,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   const handleIncrease = (e: React.MouseEvent) => {
     e.stopPropagation();
     const oldQty = qty;
+    if (!canPurchaseProduct(product)) return;
     addToCart(product);
     trackUpdateCartQuantity(product, oldQty, oldQty + 1);
   };
@@ -58,12 +61,19 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
     trackUpdateCartQuantity(product, oldQty, qty - 1);
   };
 
+  if (!canPurchaseProduct(product)) {
+    return null;
+  }
+
+  const addLabel =
+    product.stock <= 0 ? 'Оставить заявку' : 'Добавить в корзину';
+
   // На сервере всегда показываем кнопку "Добавить"
   if (!isClient) {
     return (
       <div className={styles.wrapper}>
         <button className={styles.addBtn} onClick={handleAddToCart}>
-          {'Добавить в корзину'}
+          {addLabel}
         </button>
       </div>
     );
@@ -76,7 +86,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
         className={`${styles.addBtn} ${qty > 0 ? styles.hidden : ''}`}
         onClick={handleAddToCart}
       >
-        {'Добавить в корзину'}
+        {addLabel}
       </button>
       <div className={`${styles.counter} ${qty === 0 ? styles.hidden : ''}`}>
         <button type="button" className={styles.minus} onClick={handleDecrease}>

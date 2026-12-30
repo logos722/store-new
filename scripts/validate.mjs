@@ -28,6 +28,11 @@ const steps = [
     null,
     ['--test', 'scripts/admin-session.test.mjs'],
   ],
+  [
+    'product contract tests',
+    null,
+    ['--test', 'scripts/product-contract.test.mjs'],
+  ],
   ['product smoke tests', 'scripts/smoke-product.mjs', []],
   [
     'admin references regression tests',

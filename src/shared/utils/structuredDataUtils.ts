@@ -1,5 +1,6 @@
 import { Product } from '@/types/product';
 import { normalizeImageUrl } from './seo';
+import { canPurchaseProduct } from './productAvailability';
 /**
  * Серверные утилиты для генерации структурированных данных Schema.org
  * Не содержит 'use client' и может использоваться в серверных компонентах
@@ -60,37 +61,41 @@ export function generateProductSchema(
   const availability =
     product.stock > 0
       ? 'https://schema.org/InStock'
-      : 'https://schema.org/OutOfStock';
-
-  // Нормализуем URL изображения для корректного отображения в соцсетях и Яндекс.Товары
-  const imageUrl = normalizeImageUrl(product.image as string);
-
-  // Генерируем полный URL товара
-  const productUrl = `${baseUrl}/product/${product.slug || product.id}`;
+      : 'https://schema.org/BackOrder';
+  const imageUrls = product.gallery?.length
+    ? product.gallery.map(image => normalizeImageUrl(image.url))
+    : [
+        normalizeImageUrl(
+          typeof product.image === 'string' ? product.image : product.image.src,
+        ),
+      ];
+  const productUrl = `${baseUrl}/product/${encodeURIComponent(product.slug || product.id)}`;
 
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
     description: product.description,
-    image: [imageUrl],
+    image: imageUrls,
     url: productUrl,
-    sku: product.id, // Добавлено: Уникальный артикул (требуется для Яндекс.Товары)
+    sku: product.article || product.id, // Добавлено: Уникальный артикул (требуется для Яндекс.Товары)
     brand: {
       '@type': 'Brand',
       name: 'Гелион',
     },
-    offers: {
-      '@type': 'Offer',
-      url: productUrl,
-      price: product.price.toString(),
-      priceCurrency: 'RUB',
-      availability,
-      seller: {
-        '@type': 'Organization',
-        name: 'Гелион',
-      },
-    },
+    offers: canPurchaseProduct(product)
+      ? {
+          '@type': 'Offer',
+          url: productUrl,
+          price: product.price.toString(),
+          priceCurrency: 'RUB',
+          availability,
+          seller: {
+            '@type': 'Organization',
+            name: 'Гелион',
+          },
+        }
+      : undefined,
     aggregateRating: undefined as
       | {
           '@type': 'AggregateRating';
@@ -161,26 +166,14 @@ export function generateCatalogPageSchema(
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: `${categoryName} - Гелион`,
-    description: `Каталог товаров категории ${categoryName}. ${products.length > 0 ? `${products.length} товаров в наличии` : 'Широкий выбор качественной продукции'}.`,
+    description: `Каталог товаров категории ${categoryName}. ${products.length > 0 ? `${products.length} товаров` : 'Широкий выбор качественной продукции'}.`,
     url: `${baseUrl}${categoryUrl}`,
     mainEntity: {
       '@type': 'ItemList',
       numberOfItems: products.length,
       itemListElement: products.slice(0, 20).map((product, index) => ({
-        '@type': 'Product',
+        ...generateProductSchema(product),
         position: index + 1,
-        name: product.name,
-        url: `${baseUrl}/product/${product.slug || product.id}`,
-        image: [normalizeImageUrl(product.image as string)],
-        offers: {
-          '@type': 'Offer',
-          price: product.price.toString(),
-          priceCurrency: 'RUB', // ISO 4217 (не RUR!)
-          availability:
-            product.stock > 0
-              ? 'https://schema.org/InStock'
-              : 'https://schema.org/OutOfStock',
-        },
       })),
     },
   };

@@ -1,6 +1,10 @@
 import { Metadata } from 'next';
 import { Product } from '@/types/product';
 import { serializeJsonLd } from './serializeJsonLd';
+import {
+  canPurchaseProduct,
+  productAvailabilityText,
+} from './productAvailability';
 
 /**
  * Утилиты для генерации SEO метаданных с использованием нового Metadata API Next.js 13+
@@ -180,7 +184,9 @@ export function generateProductMetadata(
   // Используем normalizeImageUrl для корректного преобразования URL изображения
   // Это особенно важно для og:image, так как он должен быть доступен извне
   // и не может содержать внутренние URL типа http://backend:5000
-  const imageUrl = normalizeImageUrl(product.image as string);
+  const imageUrl = normalizeImageUrl(
+    typeof product.image === 'string' ? product.image : product.image.src,
+  );
 
   const keywords = [
     product.name,
@@ -191,7 +197,7 @@ export function generateProductMetadata(
     'Гелион',
   ];
 
-  const description = `${product.name} - ${product.description}. Цена: ${product.price} ₽. ${product.stock > 0 ? 'В наличии' : 'Под заказ'}. Быстрая доставка по России.`;
+  const description = `${product.name} - ${product.description}. ${canPurchaseProduct(product) ? `Цена: ${product.price} ₽. ` : ''}${productAvailabilityText(product)}.`;
 
   // Используем product.slug для URL вместо product.id
   // Это обеспечивает консистентность с реальными маршрутами
@@ -225,9 +231,17 @@ export function generateProductMetadata(
       images: [imageUrl],
     },
     other: {
-      'product:price:amount': product.price.toString(),
-      'product:price:currency': 'RUB',
-      'product:availability': product.stock > 0 ? 'instock' : 'outofstock',
+      ...(canPurchaseProduct(product)
+        ? {
+            'product:price:amount': product.price.toString(),
+            'product:price:currency': 'RUB',
+          }
+        : {}),
+      'product:availability': !canPurchaseProduct(product)
+        ? 'outofstock'
+        : product.stock > 0
+          ? 'instock'
+          : 'backorder',
     },
   };
 }

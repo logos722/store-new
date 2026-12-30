@@ -1,4 +1,8 @@
 import { Product } from '@/types/product';
+import {
+  generateProductSchema,
+  generateCatalogPageSchema,
+} from './structuredDataUtils';
 
 /**
  * Серверные утилиты для создания структурированных данных Schema.org
@@ -51,32 +55,7 @@ export interface WebsiteSchema {
   };
 }
 
-export interface ProductSchema {
-  '@context': string;
-  '@type': 'Product';
-  name: string;
-  description: string;
-  image: string[];
-  brand?: {
-    '@type': 'Brand';
-    name: string;
-  };
-  offers: {
-    '@type': 'Offer';
-    price: string;
-    priceCurrency: string;
-    availability: string;
-    seller: {
-      '@type': 'Organization';
-      name: string;
-    };
-  };
-  aggregateRating?: {
-    '@type': 'AggregateRating';
-    ratingValue: string;
-    reviewCount: string;
-  };
-}
+export type ProductSchema = ReturnType<typeof generateProductSchema>;
 
 export interface BreadcrumbSchema {
   '@context': string;
@@ -161,49 +140,7 @@ export class ServerStructuredDataGenerator {
   static generateProductSchema(
     product: Product & { rating?: number; ratingCount?: number },
   ): ProductSchema {
-    const availability =
-      product.stock > 0
-        ? 'https://schema.org/InStock'
-        : 'https://schema.org/OutOfStock';
-
-    const schema: ProductSchema = {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: product.name,
-      description: product.description,
-      image: [
-        typeof product.image === 'string'
-          ? product.image.startsWith('http')
-            ? product.image
-            : `${this.baseUrl}${product.image}`
-          : `${this.baseUrl}/default-product.jpg`,
-      ],
-      brand: {
-        '@type': 'Brand',
-        name: 'Гелион',
-      },
-      offers: {
-        '@type': 'Offer',
-        price: product.price.toString(),
-        priceCurrency: 'RUB',
-        availability,
-        seller: {
-          '@type': 'Organization',
-          name: 'Гелион',
-        },
-      },
-    };
-
-    // Добавляем рейтинг, если есть
-    if (product.rating && product.ratingCount) {
-      schema.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: product.rating.toString(),
-        reviewCount: product.ratingCount.toString(),
-      };
-    }
-
-    return schema;
+    return generateProductSchema(product);
   }
 
   /**
@@ -237,34 +174,7 @@ export class ServerStructuredDataGenerator {
     products: Product[],
     categoryUrl: string,
   ) {
-    return {
-      '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: `${categoryName} - Гелион`,
-      description: `Каталог товаров категории ${categoryName}`,
-      url: `${this.baseUrl}${categoryUrl}`,
-      mainEntity: {
-        '@type': 'ItemList',
-        numberOfItems: products.length,
-        itemListElement: products.slice(0, 10).map((product, index) => ({
-          '@type': 'Product',
-          position: index + 1,
-          name: product.name,
-          url: `${this.baseUrl}/product/${product.id}`,
-          image:
-            typeof product.image === 'string'
-              ? product.image.startsWith('http')
-                ? product.image
-                : `${this.baseUrl}${product.image}`
-              : `${this.baseUrl}/default-product.jpg`,
-          offers: {
-            '@type': 'Offer',
-            price: product.price.toString(),
-            priceCurrency: 'RUB',
-          },
-        })),
-      },
-    };
+    return generateCatalogPageSchema(categoryName, products, categoryUrl);
   }
 
   /**

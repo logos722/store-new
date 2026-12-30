@@ -2,9 +2,12 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { Product } from '@/types/product';
+import { canPurchaseProduct } from '@/shared/utils/productAvailability';
 
-export interface CartItem extends Product {
+export interface CartItem extends Omit<Product, 'availability'> {
+  availability?: Product['availability'] | 'unknown';
   quantity: number;
+  price: number;
 }
 
 interface CartState {
@@ -14,7 +17,7 @@ interface CartState {
   totalItems: () => number;
   totalPrice: () => number;
   // actions
-  addItem: (item: Omit<CartItem, 'quantity'>, qty?: number) => void;
+  addItem: (item: Omit<Product, 'quantity'>, qty?: number) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, qty: number) => void;
   clearCart: () => void;
@@ -40,6 +43,7 @@ export const useCartStore = create<CartState>()(
         get().items.reduce((sum, i) => sum + i.price * i.quantity, 0),
 
       addItem: (item, qty = 1) => {
+        if (!canPurchaseProduct(item)) return;
         try {
           set(state => {
             const exists = state.items.find(i => i.id === item.id);
@@ -50,7 +54,7 @@ export const useCartStore = create<CartState>()(
                 ),
               };
             }
-            const newItem = { ...item, quantity: qty } as CartItem;
+            const newItem: CartItem = { ...item, quantity: qty };
             return { items: [...state.items, newItem] };
           });
         } catch (e) {

@@ -3,6 +3,7 @@ import { useInfiniteQuery, QueryFunctionContext } from '@tanstack/react-query';
 import { PAGE_SIZE } from '@/constants/catalogs';
 import { SortOption } from '@/types/catalog';
 import { Product } from '@/types/product';
+import { parseProductPage } from '@/shared/api/parseProduct';
 import { InfiniteData } from '@tanstack/react-query';
 
 export interface CategoryPageResponse {
@@ -45,7 +46,7 @@ const fetchCategoryPage = async (
   if (!res.ok) {
     throw new Error(`Ошибка получения товаров: ${res.status}`);
   }
-  return res.json();
+  return parseProductPage(await res.json());
 };
 
 export function useCategoryProducts(

@@ -4,6 +4,10 @@ import React from 'react';
 import Image from 'next/image';
 import { FaHeart } from 'react-icons/fa';
 import { Product } from '@/types/product';
+import {
+  canPurchaseProduct,
+  productAvailabilityText,
+} from '@/shared/utils/productAvailability';
 import styles from './ListProductCard.module.scss';
 import QuantityToggleButton from '../quantityToggleButton/QuantityToggleButton';
 import { useFavoritesStore } from '@/store/useFavoritesStore';
@@ -17,7 +21,7 @@ interface Props {
 const ListProductCard: React.FC<Props> = ({ product, priority = false }) => {
   const toggleFavorite = useFavoritesStore(s => s.toggleFavorite);
   const isFavorite = useFavoritesStore(s => s.isFavorite(product.id));
-  const href = `/product/${product.slug || product.id}`;
+  const href = `/product/${encodeURIComponent(product.slug || product.id)}`;
 
   return (
     <div className={styles.cardList} role="button" tabIndex={0}>
@@ -49,12 +53,18 @@ const ListProductCard: React.FC<Props> = ({ product, priority = false }) => {
         <LinkTrack prefetch={false} href={href} className={styles.productLink}>
           <h3 className={styles.title}>{product.name}</h3>
         </LinkTrack>
+        <p className={styles.availability}>
+          {canPurchaseProduct(product) ? productAvailabilityText(product) : ''}
+        </p>
       </div>
 
       <div className={styles.listActions}>
         <span className={styles.total}>
-          {(product.price * (product.quantity ?? 1)).toFixed(2)} ₽
+          {canPurchaseProduct(product) && product.price !== null
+            ? `${(product.price * (product.quantity || 1)).toFixed(2)} ₽`
+            : 'Товар недоступен'}
         </span>
+
         <QuantityToggleButton product={product} />
       </div>
     </div>

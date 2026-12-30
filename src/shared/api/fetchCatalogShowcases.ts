@@ -1,27 +1,7 @@
+import { parseProductPage } from './parseProduct';
 import { CatalogShowcase } from '@/types/catalog';
 import { CatalogId, CatalogInfo } from '@/constants/catalogs';
 import { getApiUrl } from '@/shared/utils/getApiUrl';
-
-interface CatalogApiResponse {
-  title: string;
-  description?: string;
-  products: Array<{
-    id: string;
-    name: string;
-    description: string;
-    price: number;
-    image: string;
-    groupId?: string;
-    category: string;
-    stock: number;
-    quantity: number;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    [key: string]: any;
-  }>;
-  page?: number;
-  totalPages?: number;
-  total?: number;
-}
 
 /**
  * Загружает данные витрины для одной категории
@@ -53,7 +33,7 @@ export async function fetchCatalogShowcase(
       return null;
     }
 
-    const data: CatalogApiResponse = await response.json();
+    const data = parseProductPage(await response.json());
 
     // Получаем информацию о категории из констант
     const catalogInfo = CatalogInfo[categoryId as CatalogId];
@@ -61,11 +41,11 @@ export async function fetchCatalogShowcase(
     // Формируем объект витрины
     const showcase: CatalogShowcase = {
       categoryId,
-      title: catalogInfo?.title || data.title || 'Каталог',
-      description: catalogInfo?.description || data.description,
+      title: catalogInfo?.title || 'Каталог',
+      description: catalogInfo?.description,
       slug: catalogInfo?.slug || categoryId,
       imageUrl: catalogInfo?.imageUrl,
-      products: data.products || [],
+      products: data.products,
       totalProducts: data.total,
     };
 

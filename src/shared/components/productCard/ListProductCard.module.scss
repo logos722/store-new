@@ -51,6 +51,7 @@
 
 .content {
   flex: 1;
+  min-width: 0;
 
   .title {
     margin: 0;
@@ -81,7 +82,7 @@
 }
 
 .productLink::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -93,11 +94,18 @@
   outline-offset: 3px;
 }
 
+.availability {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 .listActions {
+  flex-direction: column;
+  align-items: flex-end;
   position: relative;
   z-index: 2;
   display: flex;
-  align-items: center;
   gap: 0.5rem;
 
   .total {
@@ -189,5 +197,26 @@
 
   .active {
     color: $accent-color;
+  }
+}
+
+@media (max-width: 768px) {
+  .cardList {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .imageWrapList {
+    width: 80px;
+  }
+
+  .listActions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
   }
 }
