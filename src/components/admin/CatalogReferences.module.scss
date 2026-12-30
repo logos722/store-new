@@ -1,0 +1,102 @@
+.catalog {
+  display: grid;
+  gap: 20px;
+  max-width: 1400px;
+  margin: auto;
+
+  h1 {
+    font-size: 28px;
+  }
+  h2 {
+    font-size: 20px;
+  }
+  p,
+  label,
+  button {
+    overflow-wrap: anywhere;
+  }
+  button {
+    white-space: normal;
+  }
+  input,
+  select {
+    font: inherit;
+    max-width: 100%;
+    min-width: 0;
+    padding: 10px;
+  }
+  [aria-pressed='true'] {
+    background: #dceeff;
+    border-color: #07599d;
+  }
+}
+.workspace {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+  gap: 24px;
+  @media (max-width: 800px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.list,
+.editor {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  ul {
+    display: grid;
+    gap: 8px;
+    max-height: 360px;
+    overflow: auto;
+    padding: 4px;
+    list-style: none;
+  }
+  li button {
+    text-align: left;
+    width: 100%;
+  }
+}
+.editor {
+  form,
+  label,
+  fieldset {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  form {
+    gap: 16px;
+  }
+  fieldset {
+    padding: 12px;
+    border: 1px solid #aaa;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
+.option {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+  border-bottom: 1px solid #ddd;
+}
+.danger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid #ddd;
+  padding-top: 16px;
+}

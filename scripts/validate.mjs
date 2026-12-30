@@ -29,6 +29,11 @@ const steps = [
     ['--test', 'scripts/admin-session.test.mjs'],
   ],
   ['product smoke tests', 'scripts/smoke-product.mjs', []],
+  [
+    'admin references regression tests',
+    null,
+    ['--test', 'scripts/admin-references.test.mjs'],
+  ],
   ['checkout/contact smoke tests', 'scripts/smoke-checkout.mjs', []],
   ['admin shell/session smoke tests', 'scripts/smoke-admin.mjs', []],
 ];

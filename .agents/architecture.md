@@ -51,6 +51,11 @@ Next выполняет document navigation, поэтому трекеры не 
 `(admin)/admin/layout.tsx` подключает только AdminSessionProvider. Buyer auth flag
 остаётся выключенным. Поток staff session и правила расширения: [admin-access.md](admin-access.md).
 
+`/admin/catalog` управляет категориями и определениями характеристик через
+staff API AC-04. CatalogReferences загружает проверенный согласованный registry
+в память после gate; формы используют стабильные IDs/revision, mutation + reload,
+без статических enum. Поток, ограничения и fixtures: [AC-16](admin-catalog-references.md).
+
 `LinkTrack` запускает NavProgress; RouteListener останавливает его при изменении
 pathname/search params. Обычный Next Link и router.push этот запуск не используют.
 Клик по тому же адресу может запустить overlay без изменения URL (A-18).
@@ -168,8 +173,8 @@ Schema.org остаются прежними; SEOHead записывает JSON 
 | Поддержка/контакты    | `/faq`, `/support`, `/contact`, `/feedback`, `/location`                                               |
 | Условия/контент       | `/shipping`, `/returns`, `/privacy`, `/articles`                                                       |
 | Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                    |
-| Сотрудники            | `/admin/login`, защищённая клиентская оболочка `/admin`; неизвестные admin paths — noindex fallback    |
-| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`; production Nginx отправляет их в Express         |
+| Сотрудники            | `/admin/login`, защищённые `/admin` и `/admin/catalog`; неизвестные admin paths — noindex fallback    |
+| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`, CRUD `/api/admin/categories` и `/api/admin/attribute-definitions`; production Nginx отправляет их в Express |
 | Next API GET          | `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
 | Next API POST         | `/api/orders`, `/api/web-vitals`                                                                       |
 | Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |

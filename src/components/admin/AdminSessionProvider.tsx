@@ -28,6 +28,7 @@ interface AdminSessionContextValue extends SessionState {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  rejectAccess: (error: AdminApiError) => void;
 }
 
 const AdminSessionContext = createContext<AdminSessionContextValue | null>(
@@ -106,6 +107,14 @@ export function AdminSessionProvider({
   );
 
   const refresh = useCallback(() => performRequest('GET'), [performRequest]);
+  const rejectAccess = useCallback((error: AdminApiError) => {
+    activeRequest.current?.abort();
+    setState({
+      status: error.status === 401 ? 'anonymous' : 'forbidden',
+      session: null,
+      message: adminErrorMessage(error),
+    });
+  }, []);
   const login = useCallback(
     (email: string, password: string) =>
       performRequest('POST', { credentials: { email, password } }),
@@ -182,6 +191,7 @@ export function AdminSessionProvider({
       <>
         <header className={styles.header}>
           <strong>Гелион · Управление</strong>
+          <Link href="/admin/catalog">Категории и характеристики</Link>
           <span>{state.session?.user.name}</span>
           <button type="button" onClick={() => void logout()}>
             Выйти
@@ -193,7 +203,9 @@ export function AdminSessionProvider({
   }
 
   return (
-    <AdminSessionContext.Provider value={{ ...state, login, logout, refresh }}>
+    <AdminSessionContext.Provider
+      value={{ ...state, login, logout, refresh, rejectAccess }}
+    >
       {content}
     </AdminSessionContext.Provider>
   );

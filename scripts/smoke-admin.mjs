@@ -3,10 +3,12 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createReferencesFixture } from './admin-references-fixture.mjs';
 
 // AC-10-shaped fixture; no real accounts, MongoDB, orders or external traffic.
 const csrfToken = 'c'.repeat(43);
 const cookie = `gelion-staff=${'s'.repeat(43)}`;
+const referencesFixture = createReferencesFixture();
 let loggedIn = false;
 let expiresAt;
 let meFailure = null;
@@ -51,6 +53,19 @@ const backend = createServer(async (req, res) => {
     res
       .writeHead(status)
       .end(JSON.stringify({ error: { code, message: 'Fixture rejection' } }));
+  if (
+    referencesFixture(
+      req,
+      res,
+      body,
+      loggedIn &&
+        (req.headers.cookie || '').includes(cookie) &&
+        Date.parse(expiresAt) > Date.now()
+        ? baseUrl
+        : null,
+    )
+  )
+    return;
   if (req.url.includes('?')) return fail(400, 'INVALID_QUERY');
   if (req.method === 'POST' && req.url === '/api/admin/session') {
     if (req.headers.origin !== baseUrl) return fail(403, 'CSRF_INVALID');
@@ -191,6 +206,7 @@ try {
   for (const path of [
     '/admin',
     '/admin/login',
+    '/admin/catalog',
     '/admin/products/fixture/preview',
     '/preview/fixture',
   ]) {
@@ -269,6 +285,71 @@ try {
   assert.equal(
     (await api('me?unexpected=1', { headers: { Cookie: cookie } })).status,
     400,
+  );
+  const referenceHeaders = {
+    Cookie: cookie,
+    Origin: baseUrl,
+    'X-CSRF-Token': csrfToken,
+    'Content-Type': 'application/json',
+  };
+  response = await api('categories');
+  assert.equal(response.status, 401);
+  response = await api('categories', { headers: referenceHeaders });
+  privateResponse(response);
+  assert.equal((await response.json()).categories.length, 3);
+  response = await api('attribute-definitions?page=2&limit=100', {
+    headers: referenceHeaders,
+  });
+  assert.equal((await response.json()).items.length, 1);
+  const newCategory = {
+    name: 'Новая',
+    slug: 'new-category',
+    parentId: 'root',
+    sortOrder: 4,
+    active: true,
+  };
+  response = await api('categories', {
+    method: 'POST',
+    headers: referenceHeaders,
+    body: JSON.stringify(newCategory),
+  });
+  assert.equal(response.status, 201);
+  const createdCategory = (await response.json()).category;
+  response = await api(`categories/${createdCategory.id}`, {
+    method: 'PATCH',
+    headers: referenceHeaders,
+    body: JSON.stringify({
+      revision: 1,
+      name: 'Переименована',
+      slug: 'new-category',
+    }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).category.name, 'Переименована');
+  assert.equal(received.headers['x-csrf-token'], csrfToken);
+  assert.equal(JSON.parse(received.body).revision, 1);
+  response = await api(`categories/${createdCategory.id}`, {
+    method: 'DELETE',
+    headers: referenceHeaders,
+    body: JSON.stringify({ revision: 2 }),
+  });
+  assert.equal(response.status, 204);
+  assert.equal(JSON.parse(received.body).revision, 2);
+  response = await api('categories/occupied', {
+    method: 'DELETE',
+    headers: referenceHeaders,
+    body: JSON.stringify({ revision: 1 }),
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error.code, 'REFERENCE_IN_USE');
+  response = await api('attribute-definitions', {
+    method: 'POST',
+    headers: { Cookie: cookie, Origin: baseUrl },
+    body: '{}',
+  });
+  assert.equal(response.status, 403);
+  console.log(
+    'PASS reference proxy: gated HTML, paginated definitions, POST/PATCH/DELETE bodies, CSRF, conflict status',
   );
   assert.equal(
     (
