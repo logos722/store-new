@@ -41,6 +41,11 @@ const steps = [
   ],
   ['checkout/contact smoke tests', 'scripts/smoke-checkout.mjs', []],
   ['admin shell/session smoke tests', 'scripts/smoke-admin.mjs', []],
+  [
+    'admin import contract tests',
+    null,
+    ['--test', 'scripts/admin-imports.test.mjs'],
+  ],
 ];
 for (const [label, script, args] of steps) {
   console.log(`\n--- ${label} ---`);

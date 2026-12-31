@@ -31,6 +31,7 @@ Client gate — только UI. **Каждый новый private endpoint пр
 страницы загружают данные после подтверждения сессии, используют same-origin
 cookies/no-store, передают CSRF на mutations и очищают private state при 401/403.
 Справочники `/admin/catalog` реализованы в [AC-16](admin-catalog-references.md).
+Импорт и сводка `/admin`, `/admin/imports` реализованы в [AC-14](admin-imports.md).
 Редактор товара и preview остаются отдельными задачами.
 
 ## Маршруты, кэш и телеметрия
@@ -52,6 +53,7 @@ X-Robots-Tag и private/no-store на `/admin` и `/preview` со всеми п�
 query и статусы/Retry-After. Origin не переписывается, Bearer/forwarded headers
 не копируются. Redirect upstream не следует, ошибки gateway — 502/504.
 Все ответы proxy private/no-store/noindex; fetch no-store с таймаутом 15 секунд.
+Исключение для долгих POST imports (upload/apply): 660 секунд; детали в AC-14.
 
 Для локального HTTP backend: NODE_ENV=development, PUBLIC_URL должен точно
 совпадать с browser origin (`http://localhost:3000` при стандартном запуске),

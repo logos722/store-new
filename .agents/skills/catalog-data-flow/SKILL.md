@@ -12,6 +12,11 @@ description: Изменение каталога, поиска, карточки
 
 ## Найти всю цепочку изменения
 
+- Admin импорт: `/admin/imports?job=ID` → AdminImports → adminImports.ts → staff
+  imports API AC-06–09. Версии report/review/apply и восстановление:
+  [AC-14](../../admin-imports.md). Историю читать с backend; upload после потери
+  ответа автоматически не повторять. `/admin` использует imports и draft products count.
+
 - Admin справочники: `/admin/catalog` → CatalogReferences → adminReferences.ts →
   staff categories/attribute-definitions API AC-04. Стабильные IDs/revision,
   согласованная пагинация и ошибки ссылок: [AC-16](../../admin-catalog-references.md).

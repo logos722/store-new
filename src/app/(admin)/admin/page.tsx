@@ -1,10 +1,5 @@
-import Link from 'next/link';
+import { AdminDashboard } from '@/components/admin/AdminDashboard';
 
 export default function AdminHomePage() {
-  return (
-    <section>
-      <h1>Панель управления</h1>
-      <Link href="/admin/catalog">Категории и определения характеристик</Link>
-    </section>
-  );
+  return <AdminDashboard />;
 }

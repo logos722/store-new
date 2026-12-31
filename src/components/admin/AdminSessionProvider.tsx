@@ -191,6 +191,8 @@ export function AdminSessionProvider({
       <>
         <header className={styles.header}>
           <strong>Гелион · Управление</strong>
+          <Link href="/admin">Главная</Link>
+          <Link href="/admin/imports">Импорт ERP</Link>
           <Link href="/admin/catalog">Категории и характеристики</Link>
           <span>{state.session?.user.name}</span>
           <button type="button" onClick={() => void logout()}>
