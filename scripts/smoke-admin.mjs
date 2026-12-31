@@ -4,12 +4,16 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createReferencesFixture } from './admin-references-fixture.mjs';
+import { createImportsFixture } from './admin-imports-fixture.mjs';
+
 import { createProductsFixture } from './admin-products-fixture.mjs';
 
 // AC-10-shaped fixture; no real accounts, MongoDB, orders or external traffic.
 const csrfToken = 'c'.repeat(43);
 const cookie = `gelion-staff=${'s'.repeat(43)}`;
 const referencesFixture = createReferencesFixture();
+const importsFixture = createImportsFixture();
+
 const productsFixture = createProductsFixture();
 let loggedIn = false;
 let expiresAt;
@@ -73,6 +77,19 @@ const backend = createServer(async (req, res) => {
     res
       .writeHead(status)
       .end(JSON.stringify({ error: { code, message: 'Fixture rejection' } }));
+  if (
+    importsFixture.handle(
+      req,
+      res,
+      body,
+      loggedIn &&
+        (req.headers.cookie || '').includes(cookie) &&
+        Date.parse(expiresAt) > Date.now()
+        ? baseUrl
+        : null,
+    )
+  )
+    return;
   if (
     productsFixture(
       req,
@@ -327,6 +344,130 @@ try {
     'X-CSRF-Token': csrfToken,
     'Content-Type': 'application/json',
   };
+  assert.equal((await api('imports?page=1&limit=20')).status, 401);
+  const archive = new FormData();
+  archive.append('file', new File(['fixture-only'], 'export.7z'));
+  response = await api('imports', {
+    method: 'POST',
+    headers: { Cookie: cookie, Origin: baseUrl, 'X-CSRF-Token': csrfToken },
+    body: archive,
+  });
+  assert.equal(response.status, 202);
+  privateResponse(response);
+  const importId = (await response.json()).job.id;
+  assert.match(
+    received.headers['content-type'],
+    /^multipart\/form-data; boundary=/,
+  );
+  assert.match(received.body, /name="file"; filename="export.7z"/);
+  await delay(150);
+  response = await api(`imports/${importId}`, { headers: referenceHeaders });
+  assert.equal((await response.json()).job.state, 'ready');
+  response = await api(`imports/${importId}/report?page=1&limit=50`, {
+    headers: referenceHeaders,
+  });
+  const importReport = await response.json();
+  assert.equal(importReport.items.length, 50);
+  assert.equal(importReport.summary.warnings, 1);
+  assert.equal(
+    (
+      await (
+        await api(`imports/${importId}/report?page=2&limit=50`, {
+          headers: referenceHeaders,
+        })
+      ).json()
+    ).items.length,
+    1,
+  );
+  assert.equal(
+    (
+      await api(`imports/${importId}/review`, {
+        method: 'POST',
+        headers: {
+          Cookie: cookie,
+          Origin: baseUrl,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reportVersion: importReport.reportVersion }),
+      })
+    ).status,
+    403,
+  );
+  response = await api(`imports/${importId}/review`, {
+    method: 'POST',
+    headers: referenceHeaders,
+    body: JSON.stringify({ reportVersion: importReport.reportVersion }),
+  });
+  const reviewedImport = await response.json();
+  importsFixture.control('/imports/stale');
+  response = await api(`imports/${importId}/apply`, {
+    method: 'POST',
+    headers: referenceHeaders,
+    body: JSON.stringify({
+      reviewId: reviewedImport.reviewId,
+      reportVersion: importReport.reportVersion,
+    }),
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error.code, 'REPORT_STALE');
+  response = await api(`imports/${importId}`, { headers: referenceHeaders });
+  const staleJob = (await response.json()).job;
+  response = await api(`imports/${importId}/recalculate`, {
+    method: 'POST',
+    headers: referenceHeaders,
+    body: JSON.stringify({ revision: staleJob.revision }),
+  });
+  assert.equal(response.status, 202);
+  await delay(150);
+  const freshJob = (
+    await (
+      await api(`imports/${importId}`, { headers: referenceHeaders })
+    ).json()
+  ).job;
+  assert.notEqual(freshJob.reportVersion, importReport.reportVersion);
+  response = await api(`imports/${importId}/review`, {
+    method: 'POST',
+    headers: referenceHeaders,
+    body: JSON.stringify({ reportVersion: freshJob.reportVersion }),
+  });
+  const freshReview = await response.json();
+  importsFixture.control('/imports/drop-apply');
+  response = await api(`imports/${importId}/apply`, {
+    method: 'POST',
+    headers: referenceHeaders,
+    body: JSON.stringify({
+      reportVersion: freshReview.reportVersion,
+      reviewId: freshReview.reviewId,
+    }),
+  });
+  assert.equal(response.status, 502);
+  await delay(150);
+  assert.equal(
+    (
+      await (
+        await api(`imports/${importId}`, { headers: referenceHeaders })
+      ).json()
+    ).job.state,
+    'applied',
+  );
+  const history = await (
+    await api('imports?page=1&limit=20', { headers: referenceHeaders })
+  ).json();
+  assert.equal(history.items[0].id, importId);
+  assert.equal(history.items[0].createdBy, 'fixture-staff');
+  assert.equal(
+    (
+      await (
+        await api('products?publication=draft&page=1&limit=1', {
+          headers: referenceHeaders,
+        })
+      ).json()
+    ).total,
+    22,
+  );
+  console.log(
+    'PASS imports proxy: multipart, history, report pagination, CSRF, stale/recalculate/review/apply, lost apply response and job reconciliation',
+  );
   response = await api('categories');
   assert.equal(response.status, 401);
   response = await api('categories', { headers: referenceHeaders });
@@ -525,6 +666,7 @@ try {
     console.log(`BROWSER_FIXTURE_URL=${baseUrl}`);
     // Fixture controls exist only in this test process, on a separate loopback port.
     const control = createServer((req, res) => {
+      if (importsFixture.control(req.url)) return res.end('ok');
       if (req.url === '/state') {
         res.setHeader('Content-Type', 'application/json');
         return res.end(

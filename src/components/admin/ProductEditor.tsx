@@ -86,8 +86,37 @@ export default function ProductEditor({ id }: { id: string }) {
       event.preventDefault();
       event.returnValue = '';
     };
+    const confirmNavigation = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link =
+        event.target instanceof Element
+          ? event.target.closest('a[href]')
+          : null;
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        link.target === '_blank' ||
+        link.hasAttribute('download')
+      )
+        return;
+      if (!window.confirm('Покинуть редактор и потерять локальную форму?')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
     window.addEventListener('beforeunload', preventLeave);
-    return () => window.removeEventListener('beforeunload', preventLeave);
+    document.addEventListener('click', confirmNavigation, true);
+    return () => {
+      window.removeEventListener('beforeunload', preventLeave);
+      document.removeEventListener('click', confirmNavigation, true);
+    };
   }, [dirty, blocked]);
 
   async function compare(signal: AbortSignal) {
@@ -213,18 +242,7 @@ export default function ProductEditor({ id }: { id: string }) {
 
   return (
     <section className={styles.editor}>
-      <Link
-        href="/admin/products"
-        onClick={event => {
-          if (
-            (dirty || blocked) &&
-            !window.confirm('Покинуть редактор и потерять локальную форму?')
-          )
-            event.preventDefault();
-        }}
-      >
-        К списку товаров
-      </Link>
+      <Link href="/admin/products">К списку товаров</Link>
       <h1>Редактор товара</h1>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}

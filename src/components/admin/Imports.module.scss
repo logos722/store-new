@@ -1,0 +1,70 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1200px;
+  margin: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  h1 {
+    font-size: 28px;
+  }
+  h2 {
+    font-size: 22px;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #ccc;
+  background: white;
+  border-radius: 8px;
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  input {
+    max-width: 100%;
+    min-width: 0;
+  }
+  label {
+    min-width: 0;
+  }
+  input[type='file'] {
+    width: 100%;
+  }
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.list {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  li {
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 12px;
+  }
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.notice {
+  padding: 12px;
+  border-left: 4px solid #9c6500;
+  background: #fff3d4;
+}

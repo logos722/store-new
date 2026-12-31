@@ -56,6 +56,13 @@ staff API AC-04. CatalogReferences загружает проверенный с�
 в память после gate; формы используют стабильные IDs/revision, mutation + reload,
 без статических enum. Поток, ограничения и fixtures: [AC-16](admin-catalog-references.md).
 
+`/admin` загружает последний import job и число неопубликованных карточек после
+staff gate. `/admin/imports?job=ID` → AdminImports → adminImports.ts → staff imports
+API: multipart upload, polling, версионированный report/review/apply, recalculate,
+cancel и серверная пагинированная история. URL восстанавливает job; review credentials
+живут только в памяти. Потеря upload response оставляет маркер для сверки истории.
+Контракт, ограничения и проверки: [AC-14](admin-imports.md).
+
 `/admin/products` и `/admin/products/[id]` — список, draft editor, gallery,
 отдельные Save/Publish и staff-only preview по AC-12 v1. ProductPresentation
 делится с витриной без её analytics/cart провайдеров. Конфликт revision сохраняет
@@ -83,17 +90,17 @@ Production-маршрутизация известна из `DEPLOYMENT.md`, к�
 отсутствует. Особенно важно проверить судьбу `/api/web-vitals`: при общем proxy
 этот запрос может вообще не попасть в Next handler (A-07).
 
-| Поток             | Источники и потребители                                                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Главная           | `fetchHomePageShowcases` → getCatalogTree → корневые узлы → fetchShowcase → backend `/api/catalog/{id}` → CatalogShowcaseList → карточки                          |
-| Категория         | catalog-tree resolve ID/slug/alias → canonical redirect → getCategoryProducts по ID → JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts                 |
+| Поток             | Источники и потребители                                                                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Главная           | `fetchHomePageShowcases` → getCatalogTree → корневые узлы → fetchShowcase → backend `/api/catalog/{id}` → CatalogShowcaseList → карточки                                |
+| Категория         | catalog-tree resolve ID/slug/alias → canonical redirect → getCategoryProducts по ID → JSON-LD и `initialData` → CategoryPageClient → useCategoryProducts                |
 | Фильтры           | ProductFilters + сортировка → useFilterStore → snapshot `debounced` через 300 ms → query key → `/api/catalog/{selectedId или parentId}` с поддеревом и price/stock/sort |
-| Пагинация         | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products`                             |
-| Категории фильтра | useCatalogTree → `/api/catalog-tree`; потомки текущего узла, выбор стабильного ID задаёт endpoint каталога                                      |
-| Поиск             | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в общем API-дереве                                     |
+| Пагинация         | useInfiniteQuery; PAGE_SIZE=20; page/totalPages определяют следующую страницу; список объединяет `pages[].products`                                                     |
+| Категории фильтра | useCatalogTree → `/api/catalog-tree`; потомки текущего узла, выбор стабильного ID задаёт endpoint каталога                                                              |
+| Поиск             | Два отдельных поля header, debounce 500 ms → `/api/search?query=`; категории ищутся в общем API-дереве                                                                  |
 | Товар             | декодирование params.id → getProduct → backend `/api/product/{id или slug}` → metadata/canonical + JSON-LD + ProductPageClient; ID перенаправляется на slug при наличии |
-| Изображения       | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl                                                               |
-| Sitemap           | catalog-tree → backend по ID, все страницы по 500 без фильтров → encodeURIComponent(slug или id) → дедупликация по URL; статические маршруты в sitemap.ts |
+| Изображения       | next/image → loader из next.config.js; SEO использует отдельный normalizeImageUrl                                                                                       |
+| Sitemap           | catalog-tree → backend по ID, все страницы по 500 без фильтров → encodeURIComponent(slug или id) → дедупликация по URL; статические маршруты в sitemap.ts               |
 
 Серверный getProduct вызывается из metadata и страницы; metadata категории используют productCount дерева.
 Product endpoint DTO проходит `shared/api/parseProduct.ts` до metadata и UI:
@@ -164,14 +171,14 @@ addItem защищены от добавления недоступного то
 
 ### Кэширование
 
-| Место                                 | Что записано в коде                                         | Ограничение                                                           |
-| ------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/`, sitemap                          | `force-dynamic`; у главной также `revalidate=3600`          | Комментарии про ISR не гарантируют фактический cache hit              |
-| Витрины | `cache: 'no-store'`, timeout 10 s | Дерево и товары обновляются при серверном запросе без rebuild |
-| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`                                         | Данные запрашиваются заново; большинство запросов без явного таймаута |
-| Catalog-tree proxy | no-store, timeout 10 s, ошибка 503 | Legacy /api/categories больше не используется витриной |
+| Место                                 | Что записано в коде                                         | Ограничение                                                             |
+| ------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `/`, sitemap                          | `force-dynamic`; у главной также `revalidate=3600`          | Комментарии про ISR не гарантируют фактический cache hit                |
+| Витрины                               | `cache: 'no-store'`, timeout 10 s                           | Дерево и товары обновляются при серверном запросе без rebuild           |
+| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`                                         | Данные запрашиваются заново; большинство запросов без явного таймаута   |
+| Catalog-tree proxy                    | no-store, timeout 10 s, ошибка 503                          | Legacy /api/categories больше не используется витриной                  |
 | Sitemap fetch                         | no-store + AbortSignal.timeout 30 s на запрос               | Ошибка API/пагинации → HTTP 500 без частичного XML; CDN-кэш не настроен |
-| React Query                           | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать                             |
+| React Query                           | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать                               |
 
 ## Состояние магазина и заказ
 
@@ -229,19 +236,19 @@ Schema.org остаются прежними; SEOHead записывает JSON 
 
 ## Полная поверхность маршрутов
 
-| Группа                | Маршруты                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| Магазин               | `/`, `/catalog`, `/catalog/[category]`, `/product/[id]`, `/cart`, `/favorites`                         |
-| Компания              | `/about`, `/team`, `/careers`, `/news`, `/partners`                                                    |
-| Поддержка/контакты    | `/faq`, `/support`, `/contact`, `/feedback`, `/location`                                               |
-| Условия/контент       | `/shipping`, `/returns`, `/privacy`, `/articles`                                                       |
-| Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                    |
-| Сотрудники            | `/admin/login`, защищённые `/admin` и `/admin/catalog`; неизвестные admin paths — noindex fallback    |
-| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`, CRUD `/api/admin/categories` и `/api/admin/attribute-definitions`, products list/detail/PATCH/publish/preview и media upload/preview; production Nginx отправляет их в Express |
-| Next API GET          | `/api/catalog-tree`, `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
-| Next API POST         | `/api/orders`, `/api/web-vitals`                                                                       |
-| Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |
-| Ссылки без реализации | `/articles/[slug]`, `/help`, `/search?q=...` в SearchAction                                            |
+| Группа                | Маршруты                                                                                                                                                                                                                                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Магазин               | `/`, `/catalog`, `/catalog/[category]`, `/product/[id]`, `/cart`, `/favorites`                                                                                                                                                                                                                                        |
+| Компания              | `/about`, `/team`, `/careers`, `/news`, `/partners`                                                                                                                                                                                                                                                                   |
+| Поддержка/контакты    | `/faq`, `/support`, `/contact`, `/feedback`, `/location`                                                                                                                                                                                                                                                              |
+| Условия/контент       | `/shipping`, `/returns`, `/privacy`, `/articles`                                                                                                                                                                                                                                                                      |
+| Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                                                                                                                                                                                                                                   |
+| Сотрудники            | `/admin/login`, защищённые `/admin`, `/admin/imports`, `/admin/products`, `/admin/products/[id]` и `/admin/catalog`; неизвестные admin paths — noindex fallback                                                                                                                                                       |
+| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`, CRUD `/api/admin/categories` и `/api/admin/attribute-definitions`, GET/POST imports, GET imports/:id/report, POST review/apply/recalculate/cancel, products list/detail/PATCH/publish/preview и media upload/preview; production Nginx отправляет их в Express |
+| Next API GET          | `/api/catalog-tree`, `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`                                                                                                                                                                                              |
+| Next API POST         | `/api/orders`, `/api/web-vitals`                                                                                                                                                                                                                                                                                      |
+| Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет                                                                                                                                                                                                                |
+| Ссылки без реализации | `/articles/[slug]`, `/help`, `/search?q=...` в SearchAction                                                                                                                                                                                                                                                           |
 
 ## Связность и точки изменения
 
