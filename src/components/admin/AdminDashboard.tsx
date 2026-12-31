@@ -44,6 +44,7 @@ export function AdminDashboard() {
     <section className={styles.workspace}>
       <h1>Панель управления</h1>
       <div className={styles.actions}>
+        <Link href="/admin/products">Товары и редактор</Link>
         <Link href="/admin/imports">Импорт ERP и история</Link>
         <Link href="/admin/catalog">Категории и определения характеристик</Link>
       </div>

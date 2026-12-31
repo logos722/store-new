@@ -64,8 +64,7 @@ export function createImportsFixture() {
   };
   function handle(req, res, body, origin) {
     const url = new URL(req.url, 'http://fixture');
-    if (!/^\/api\/admin\/(imports(?:\/|$)|products$)/.test(url.pathname))
-      return false;
+    if (!/^\/api\/admin\/imports(?:\/|$)/.test(url.pathname)) return false;
     const send = (status, data) => {
       res
         .writeHead(status)
@@ -81,14 +80,6 @@ export function createImportsFixture() {
         req.headers['x-csrf-token'] !== 'c'.repeat(43))
     )
       return fail(403, 'CSRF_INVALID');
-    if (url.pathname === '/api/admin/products')
-      return send(200, {
-        items: [{}],
-        page: 1,
-        limit: 1,
-        total: 3,
-        totalPages: 3,
-      });
     if (url.pathname === '/api/admin/imports') {
       if (req.method === 'GET')
         return send(200, page(jobs.map(dto), url.searchParams, 20));

@@ -14,6 +14,9 @@ type AdminEndpoint =
   | 'imports'
   | `imports/${string}`
   | 'products'
+  | 'media'
+  | `products/${string}`
+  | `media/${string}/preview`
   | `categories/${string}`
   | `attribute-definitions/${string}`;
 
@@ -46,7 +49,9 @@ export async function proxyAdmin(request: Request, endpoint: AdminEndpoint) {
           AbortSignal.timeout(
             endpoint.startsWith('imports') && request.method === 'POST'
               ? 660_000
-              : 15_000,
+              : endpoint === 'media'
+                ? 45_000
+                : 15_000,
           ),
         ]),
       },

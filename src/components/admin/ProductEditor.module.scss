@@ -1,0 +1,125 @@
+@import '@/styles/variables.scss';
+
+.editor {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  gap: 20px;
+  overflow-wrap: anywhere;
+  h1 {
+    font-size: 26px;
+  }
+  h2 {
+    font-size: 21px;
+    margin-bottom: 12px;
+  }
+  form,
+  section {
+    min-width: 0;
+  }
+  label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+    max-width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #767676;
+    border-radius: 4px;
+    background: white;
+    color: $text-color;
+  }
+  textarea {
+    min-height: 120px;
+  }
+  fieldset {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid #ccc;
+    min-width: 0;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 360px;
+    overflow: auto;
+  }
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.products {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  li {
+    border: 1px solid #ccc;
+    padding: 16px;
+    background: white;
+  }
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.form {
+  display: grid;
+  gap: 20px;
+}
+.gallery {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  li {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid #ccc;
+  }
+}
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.warning {
+  padding: 16px;
+  border: 2px solid #a85800;
+  background: #fff8e8;
+}
+.erp {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  dt {
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+  }
+}
+@media (max-width: 650px) {
+  .comparison {
+    grid-template-columns: 1fr;
+  }
+  .filters {
+    display: grid;
+  }
+}

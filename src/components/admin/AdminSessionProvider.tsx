@@ -67,7 +67,12 @@ export function AdminSessionProvider({
       activeRequest.current?.abort();
       const controller = new AbortController();
       activeRequest.current = controller;
-      setState({ status: 'checking', session: null, message: '' });
+      // Background session checks must preserve the mounted editor and its local draft.
+      setState(previous =>
+        method === 'GET' && previous.status === 'authenticated'
+          ? previous
+          : { status: 'checking', session: null, message: '' },
+      );
       try {
         const session = await requestAdminSession(method, {
           ...options,
@@ -193,6 +198,8 @@ export function AdminSessionProvider({
           <strong>Гелион · Управление</strong>
           <Link href="/admin">Главная</Link>
           <Link href="/admin/imports">Импорт ERP</Link>
+
+          <Link href="/admin/products">Товары</Link>
           <Link href="/admin/catalog">Категории и характеристики</Link>
           <span>{state.session?.user.name}</span>
           <button type="button" onClick={() => void logout()}>
