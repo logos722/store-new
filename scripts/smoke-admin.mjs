@@ -4,11 +4,13 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createReferencesFixture } from './admin-references-fixture.mjs';
+import { createProductsFixture } from './admin-products-fixture.mjs';
 
 // AC-10-shaped fixture; no real accounts, MongoDB, orders or external traffic.
 const csrfToken = 'c'.repeat(43);
 const cookie = `gelion-staff=${'s'.repeat(43)}`;
 const referencesFixture = createReferencesFixture();
+const productsFixture = createProductsFixture();
 let loggedIn = false;
 let expiresAt;
 let meFailure = null;
@@ -71,6 +73,19 @@ const backend = createServer(async (req, res) => {
     res
       .writeHead(status)
       .end(JSON.stringify({ error: { code, message: 'Fixture rejection' } }));
+  if (
+    productsFixture(
+      req,
+      res,
+      body,
+      loggedIn &&
+        (req.headers.cookie || '').includes(cookie) &&
+        Date.parse(expiresAt) > Date.now()
+        ? baseUrl
+        : null,
+    )
+  )
+    return;
   if (
     referencesFixture(
       req,
@@ -225,6 +240,8 @@ try {
     '/admin',
     '/admin/login',
     '/admin/catalog',
+    '/admin/products',
+    '/admin/products/fixture-0',
     '/admin/products/fixture/preview',
     '/preview/fixture',
   ]) {
@@ -368,6 +385,101 @@ try {
   assert.equal(response.status, 403);
   console.log(
     'PASS reference proxy: gated HTML, paginated definitions, POST/PATCH/DELETE bodies, CSRF, conflict status',
+  );
+
+  response = await api('products?page=2&limit=20', {
+    headers: { Cookie: cookie },
+  });
+  privateResponse(response);
+  assert.equal((await response.json()).items.length, 2);
+  response = await api('products/fixture-0', { headers: { Cookie: cookie } });
+  const initialProduct = await response.json();
+  const editorial = {
+    ...initialProduct.draft,
+    name: 'Редакторское имя',
+    attributes: [{ definitionId: 'definition-0', type: 'enum', value: 'pvc' }],
+  };
+  const mutationHeaders = {
+    Cookie: cookie,
+    Origin: baseUrl,
+    'Content-Type': 'application/json',
+    'X-CSRF-Token': csrfToken,
+  };
+  assert.equal(
+    (
+      await api('products/fixture-0', {
+        method: 'PATCH',
+        headers: { Cookie: cookie },
+        body: JSON.stringify({ revision: 1, draft: editorial }),
+      })
+    ).status,
+    403,
+  );
+  response = await api('products/fixture-0', {
+    method: 'PATCH',
+    headers: mutationHeaders,
+    body: JSON.stringify({ revision: 1, draft: editorial }),
+  });
+  const savedProduct = await response.json();
+  assert.equal(savedProduct.revision, 2);
+  assert.equal(savedProduct.published, null);
+  assert.deepEqual(JSON.parse(received.body), {
+    revision: 1,
+    draft: editorial,
+  });
+  assert.equal(
+    (
+      await api('products/fixture-0', {
+        method: 'PATCH',
+        headers: mutationHeaders,
+        body: JSON.stringify({ revision: 1, draft: editorial }),
+      })
+    ).status,
+    409,
+  );
+  response = await api('products/fixture-0/preview', {
+    headers: { Cookie: cookie },
+  });
+  privateResponse(response);
+  assert.equal((await response.json()).product.name, editorial.name);
+  assert.equal((await api('products/fixture-0/preview')).status, 401);
+  response = await api('products/fixture-0/publish', {
+    method: 'POST',
+    headers: mutationHeaders,
+    body: JSON.stringify({ revision: 2 }),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    (await response.json()).product.published.content,
+    editorial,
+  );
+  const multipart = new FormData();
+  multipart.set('productExternalId', 'fixture-0');
+  multipart.set(
+    'file',
+    new File(['fixture-bytes'], 'photo.png', { type: 'image/png' }),
+  );
+  response = await api('media', {
+    method: 'POST',
+    headers: { Cookie: cookie, Origin: baseUrl, 'X-CSRF-Token': csrfToken },
+    body: multipart,
+  });
+  assert.equal(response.status, 201);
+  assert.match(
+    received.headers['content-type'],
+    /multipart\/form-data; boundary=/,
+  );
+  const asset = (await response.json()).asset;
+  response = await api(`media/${asset.id}/preview`, {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(response.status, 200);
+  privateResponse(response);
+  assert.equal(response.headers.get('Content-Type'), 'image/png');
+  assert.ok((await response.arrayBuffer()).byteLength > 0);
+  assert.equal((await api(`media/${asset.id}/preview`)).status, 401);
+  console.log(
+    'PASS product proxy fixture: pagination, draft/publish separation, revision conflict, gated preview and multipart/media forwarding',
   );
   assert.equal(
     (

@@ -56,6 +56,12 @@ staff API AC-04. CatalogReferences загружает проверенный с�
 в память после gate; формы используют стабильные IDs/revision, mutation + reload,
 без статических enum. Поток, ограничения и fixtures: [AC-16](admin-catalog-references.md).
 
+`/admin/products` и `/admin/products/[id]` — список, draft editor, gallery,
+отдельные Save/Publish и staff-only preview по AC-12 v1. ProductPresentation
+делится с витриной без её analytics/cart провайдеров. Конфликт revision сохраняет
+локальные поля и требует явного сравнения. API-зависимость и проверки:
+[AC-15](admin-products.md).
+
 `LinkTrack` запускает NavProgress; RouteListener останавливает его при изменении
 pathname/search params. Обычный Next Link и router.push этот запуск не используют.
 Клик по тому же адресу может запустить overlay без изменения URL (A-18).
@@ -231,7 +237,7 @@ Schema.org остаются прежними; SEOHead записывает JSON 
 | Условия/контент       | `/shipping`, `/returns`, `/privacy`, `/articles`                                                       |
 | Служебные             | `/health`, `/robots.txt`, `/sitemap.xml`, not-found                                                    |
 | Сотрудники            | `/admin/login`, защищённые `/admin` и `/admin/catalog`; неизвестные admin paths — noindex fallback    |
-| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`, CRUD `/api/admin/categories` и `/api/admin/attribute-definitions`; production Nginx отправляет их в Express |
+| Next staff API        | GET `/api/admin/me`, POST/DELETE `/api/admin/session`, CRUD `/api/admin/categories` и `/api/admin/attribute-definitions`, products list/detail/PATCH/publish/preview и media upload/preview; production Nginx отправляет их в Express |
 | Next API GET          | `/api/catalog-tree`, `/api/categories`, `/api/catalog/[category]`, `/api/product/[id]`, `/api/search`, `/api/web-vitals`    |
 | Next API POST         | `/api/orders`, `/api/web-vitals`                                                                       |
 | Внешние ожидаемые API | `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, `/images/...`; локальных handlers для них нет |

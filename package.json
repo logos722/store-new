@@ -19,7 +19,7 @@
     "smoke:sitemap": "node scripts/smoke-sitemap.mjs",
     "check:environment": "node scripts/check-environment.mjs",
     "format:check": "node scripts/check-format.mjs",
-    "test": "node --test scripts/commit-guard.test.mjs scripts/order.test.mjs scripts/admin-session.test.mjs scripts/admin-references.test.mjs scripts/product-contract.test.mjs scripts/catalog-tree.test.mjs && npm run smoke:product && npm run smoke:checkout && npm run smoke:admin",
+    "test": "node --test scripts/commit-guard.test.mjs scripts/order.test.mjs scripts/admin-session.test.mjs scripts/admin-references.test.mjs scripts/admin-products.test.mjs scripts/product-contract.test.mjs scripts/catalog-tree.test.mjs && npm run smoke:product && npm run smoke:checkout && npm run smoke:admin",
     "smoke:checkout": "node scripts/smoke-checkout.mjs",
     "smoke:admin": "node scripts/smoke-admin.mjs",
     "validate": "node scripts/validate.mjs",

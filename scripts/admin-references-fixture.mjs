@@ -40,8 +40,15 @@ export function createReferencesFixture() {
   const definitions = Array.from({ length: 101 }, (_, index) => ({
     id: `definition-${index}`,
     name: index === 0 ? 'Используемый материал' : `Характеристика ${index}`,
-    type: index === 0 ? 'enum' : 'text',
-    unit: null,
+    type:
+      index === 0
+        ? 'enum'
+        : index === 1
+          ? 'number'
+          : index === 2
+            ? 'bool'
+            : 'text',
+    unit: index === 1 ? 'мм' : null,
     options: index === 0 ? [{ id: 'pvc', label: 'ПВХ' }] : [],
     categoryIds: [],
     filterable: false,

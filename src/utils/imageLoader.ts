@@ -6,6 +6,8 @@ export default function imageLoader({ src, width, quality }) {
 
   // Если URL уже начинается с http/https - используем как есть
   if (src.startsWith('http')) {
+    // Media delivery serves original bytes and rejects transformation parameters.
+    if (/^\/api\/media\/[^/]+$/.test(new URL(src).pathname)) return src;
     return `${src}?w=${width}&q=${quality || 75}`;
   }
 
