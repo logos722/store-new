@@ -31,7 +31,7 @@ Client gate — только UI. **Каждый новый private endpoint пр
 страницы загружают данные после подтверждения сессии, используют same-origin
 cookies/no-store, передают CSRF на mutations и очищают private state при 401/403.
 Справочники `/admin/catalog` реализованы в [AC-16](admin-catalog-references.md).
-Редактор товара и preview остаются отдельными задачами.
+Редактор товара и preview реализованы в [AC-15](admin-products.md) по контракту AC-12.
 
 ## Маршруты, кэш и телеметрия
 
@@ -47,11 +47,11 @@ X-Robots-Tag и private/no-store на `/admin` и `/preview` со всеми п�
 
 ## Локальный proxy и production
 
-`proxyAdmin.ts` обслуживает me/session и CRUD categories/attribute-definitions, пересылает Cookie, Set-Cookie
+`proxyAdmin.ts` обслуживает me/session, CRUD categories/attribute-definitions и products/media AC-15; пересылает Cookie, Set-Cookie
 (каждый заголовок отдельно), Origin, X-CSRF-Token, Sec-Fetch-Site, Content-Type,
-query и статусы/Retry-After. Origin не переписывается, Bearer/forwarded headers
+query и статусы/Retry-After, multipart upload и binary media preview. Origin не переписывается, Bearer/forwarded headers
 не копируются. Redirect upstream не следует, ошибки gateway — 502/504.
-Все ответы proxy private/no-store/noindex; fetch no-store с таймаутом 15 секунд.
+Все ответы proxy private/no-store/noindex; fetch no-store с таймаутом 15 секунд (media upload — 45 секунд).
 
 Для локального HTTP backend: NODE_ENV=development, PUBLIC_URL должен точно
 совпадать с browser origin (`http://localhost:3000` при стандартном запуске),

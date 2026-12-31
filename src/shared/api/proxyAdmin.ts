@@ -11,6 +11,10 @@ type AdminEndpoint =
   | 'session'
   | 'categories'
   | 'attribute-definitions'
+  | 'products'
+  | 'media'
+  | `products/${string}`
+  | `media/${string}/preview`
   | `categories/${string}`
   | `attribute-definitions/${string}`;
 
@@ -38,7 +42,10 @@ export async function proxyAdmin(request: Request, endpoint: AdminEndpoint) {
           : {}),
         cache: 'no-store',
         redirect: 'manual',
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+        signal: AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(endpoint === 'media' ? 45_000 : 15_000),
+        ]),
       },
     );
     if (upstream.status >= 300 && upstream.status < 400)

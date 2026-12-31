@@ -26,6 +26,26 @@ function load(path, dependencies = {}) {
   return exports;
 }
 const parsers = load('src/shared/api/parseProduct.ts');
+const imageLoader = load('src/utils/imageLoader.ts').default;
+
+test('immutable media URLs reach the strict backend route without resize parameters', () => {
+  for (const src of [
+    'https://gelionaqua.ru/api/media/00000000-0000-4000-8000-000000000001',
+    'http://127.0.0.1:5000/api/media/00000000-0000-4000-8000-000000000001',
+    '/api/media/00000000-0000-4000-8000-000000000001',
+  ]) {
+    assert.equal(imageLoader({ src, width: 640, quality: 75 }), src);
+    assert.equal(imageLoader({ src, width: 96, quality: 90 }), src);
+  }
+  assert.equal(
+    imageLoader({
+      src: 'https://gelionaqua.ru/images/legacy.png',
+      width: 640,
+      quality: 75,
+    }),
+    'https://gelionaqua.ru/images/legacy.png?w=640&q=75',
+  );
+});
 const { parseProduct, parseProducts, parseProductPage, parseProductSearch } =
   parsers;
 const availability = load('src/shared/utils/productAvailability.ts');

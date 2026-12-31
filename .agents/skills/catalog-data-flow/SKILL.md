@@ -12,6 +12,12 @@ description: Изменение каталога, поиска, карточки
 
 ## Найти всю цепочку изменения
 
+- Admin товары: `/admin/products` → AdminProducts/ProductEditor → adminProducts.ts →
+  staff products/media API. Save и Publish раздельны, preview использует сохранённый
+  draft + текущий ERP, staff attributes не содержат derived unit. При конфликте
+  сохраняй локальную форму и блокируй слепой повтор. Контракт/fixture/границы AC-12:
+  [AC-15](../../admin-products.md). Запускай admin-products.test.mjs и smoke:admin.
+
 - Admin справочники: `/admin/catalog` → CatalogReferences → adminReferences.ts →
   staff categories/attribute-definitions API AC-04. Стабильные IDs/revision,
   согласованная пагинация и ошибки ссылок: [AC-16](../../admin-catalog-references.md).
