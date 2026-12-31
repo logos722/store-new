@@ -7,6 +7,7 @@ const privateHeaders = {
 
 // Development transport only. Production Nginx sends /api/ straight to Express.
 type AdminEndpoint =
+  | 'catalog-freshness'
   | 'me'
   | 'session'
   | 'categories'

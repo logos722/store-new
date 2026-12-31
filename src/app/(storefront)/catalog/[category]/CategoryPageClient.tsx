@@ -55,7 +55,11 @@ const CategoryPageClient = ({
 }) => {
   const isMobile = useMediaQuery('(max-width: 768px)');
   const [isFiltersOpen, setFiltersOpen] = useState(false);
-  const { data: tree = initialTree } = useCatalogTree(initialTree);
+  const {
+    data: tree = initialTree,
+    error: treeError,
+    refetch: refetchTree,
+  } = useCatalogTree(initialTree);
   const searchParams = useSearchParams();
   const categoryFromUrl = searchParams.get('category');
   const listRef = useRef<HTMLDivElement>(null);
@@ -218,11 +222,18 @@ const CategoryPageClient = ({
     }
   };
 
-  if (error) {
+  if (error || treeError) {
     return (
       <div key="error" className={styles.wrapper}>
         <Container>
-          <Alert message={error.message} onRetry={refetch} type="error" />
+          <Alert
+            message={(error || treeError)!.message}
+            onRetry={() => {
+              void refetchTree();
+              void refetch();
+            }}
+            type="error"
+          />
         </Container>
       </div>
     );

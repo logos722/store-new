@@ -43,7 +43,7 @@ description: Изменение каталога, поиска, карточки
 Публичный реестр — `/api/catalog-tree` через shared/api/catalogTree.ts:
 валидация contractVersion/catalogVersion, стабильные IDs, canonical slug, aliases,
 parentId, sortOrder, productCount. serverCatalogTree использует request-scoped cache
-и no-store; useCatalogTree делит query key и обновляется при mount/focus/раз в минуту.
+и no-store; useCatalogTree делит query key и обновляется при mount/focus/reconnect/раз в 25 секунд.
 Все разделы витрины, поиск, меню, фильтры, breadcrumbs, sitemap и главная используют
 дерево. CatalogId/CatalogInfo удалены; constants/catalogs.ts содержит размеры страниц.
 Backend должен работать в persistent mode; legacy tree даёт 503, fallback отсутствует.
@@ -87,6 +87,12 @@ image loader неправильно соединяет относительны�
 этих веток, используй задачи A-05, A-06 из [backlog](../../audit/backlog.md).
 
 ## Проверка результата
+
+AC-20: при изменении свежести/API transport сверяй
+[карту кэшей и приёмку](../../catalog-freshness.md). Она описывает общий interval,
+сигналы apply/publish/reference mutation, opaque public versions, reset страниц,
+диагностику pending и ограничения no-store. Не включай ISR/public caching без
+durable invalidation на backend.
 
 Проверь с локальным backend fixture: валидный slug; неизвестную категорию/товар;
 неизвестный groupId; 404 отдельно от 503/таймаута; пустой список; первую/следующую/

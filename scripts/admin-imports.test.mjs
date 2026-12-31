@@ -17,8 +17,14 @@ function loadModule(path, dependencies = {}) {
   );
   return exports;
 }
+let notifications = 0;
 const session = loadModule('src/shared/api/adminSession.ts');
 const api = loadModule('src/shared/api/adminImports.ts', {
+  './catalogFreshness': {
+    notifyCatalogChanged: () => {
+      notifications++;
+    },
+  },
   './adminSession': session,
 });
 const version = '11111111-1111-4111-8111-111111111111';
@@ -216,4 +222,34 @@ test('lost responses, HTTP errors and broken JSON never automatically repeat a m
     api.loadImport(job.id, new AbortController().signal),
     error => error.code === 'INVALID_RESPONSE',
   );
+});
+
+test('applied pending import triggers refetch on direct success or recovery, without replaying apply', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return Response.json({
+      contractVersion: 1,
+      job: {
+        ...job,
+        state: 'applied',
+        result: { appliedAt: job.updatedAt, invalidation: 'pending' },
+      },
+    });
+  });
+  await api.mutateImport(
+    job.id,
+    'apply',
+    review,
+    'csrf',
+    new AbortController().signal,
+  );
+  assert.equal(notifications, 1);
+  await api.loadImport(job.id, new AbortController().signal);
+  assert.equal(
+    notifications,
+    1,
+    'stable history reads must not keep invalidating other tabs',
+  );
+  assert.equal(calls, 2);
 });

@@ -63,6 +63,7 @@ function parseAttribute(value: unknown): ProductAttribute {
 /** Public detail, listing and search share the same legacy/persistent DTO boundary. */
 export function parseProduct(value: unknown): Product {
   const dto = record(value);
+  const catalogVersion = parseCatalogVersion(dto);
   if (
     typeof dto.id !== 'string' ||
     !dto.id.trim() ||
@@ -114,6 +115,7 @@ export function parseProduct(value: unknown): Product {
     throw new Error('Invalid product characteristics');
 
   return {
+    ...(catalogVersion ? { catalogVersion } : {}),
     id: dto.id,
     name: dto.name,
     price: canPurchase && typeof dto.price === 'number' ? dto.price : null,
@@ -171,6 +173,7 @@ export function parseProductPage(value: unknown) {
   )
     throw new Error('Invalid product pagination');
   return {
+    catalogVersion: parseCatalogVersion(dto),
     category: typeof dto.category === 'string' ? dto.category : '',
     products: parseProducts(dto.products),
     page: Number(dto.page),
@@ -180,5 +183,27 @@ export function parseProductPage(value: unknown) {
 }
 
 export function parseProductSearch(value: unknown): Product[] {
-  return parseProducts(record(value).results);
+  return parseProductSearchResponse(value).results;
+}
+
+export function parseProductSearchResponse(value: unknown) {
+  const dto = record(value);
+  return {
+    catalogVersion: parseCatalogVersion(dto),
+    results: parseProducts(dto.results),
+  };
+}
+
+export function parseCatalogVersion(
+  dto: Record<string, unknown>,
+): string | undefined {
+  if (dto.catalogVersion === undefined && dto.contractVersion === undefined)
+    return undefined;
+  if (
+    dto.contractVersion !== 1 ||
+    typeof dto.catalogVersion !== 'string' ||
+    !dto.catalogVersion.trim()
+  )
+    throw new Error('Invalid public catalog version');
+  return dto.catalogVersion;
 }

@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { SearchCategory, SearchResult } from '@/types/search';
+import { SearchCategory } from '@/types/search';
 import styles from './HeaderSearchField.module.scss';
 import { useDebounce } from '../../hooks/useDebounce';
 import { Product } from '@/types/product';
-import { parseProductSearch } from '@/shared/api/parseProduct';
+import { useProductSearch } from '@/shared/hooks/useProductSearch';
 import { useCatalogTree } from '@/shared/hooks/useCatalogTree';
 import { productAvailabilityText } from '@/shared/utils/productAvailability';
 
@@ -15,12 +15,7 @@ type SearchItem = Product | SearchCategory;
 const HeaderSearchField = () => {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 500);
-  const [results, setResults] = useState<SearchResult>({
-    products: [],
-    categories: [],
-  });
   const [isOpen, setIsOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { data: tree, isError: categoryError } = useCatalogTree();
@@ -31,7 +26,16 @@ const HeaderSearchField = () => {
           .includes(debouncedQuery.trim().toLowerCase()),
       )
     : [];
-  const visibleResults = { ...results, categories: categoryResults };
+  const search = useProductSearch(
+    debouncedQuery,
+    tree?.catalogVersion || '',
+    isOpen,
+  );
+  const isLoading = search.isFetching;
+  const visibleResults = {
+    products: search.isError ? [] : search.data || [],
+    categories: categoryResults,
+  };
 
   // Закрываем выпадающий список при клике вне компонента
   useEffect(() => {
@@ -49,46 +53,8 @@ const HeaderSearchField = () => {
   }, []);
 
   // Поиск по продуктам через API
-  const searchProducts = async (searchQuery: string): Promise<Product[]> => {
-    try {
-      setIsLoading(true);
-      const res = await fetch(
-        `/api/search?query=${encodeURIComponent(searchQuery)}`,
-        { signal: AbortSignal.timeout(10_000) },
-      );
-      if (!res.ok) {
-        console.error('Search API error', res.status);
-        return [];
-      }
-      const data: unknown = await res.json();
-
-      return parseProductSearch(data);
-    } catch (error) {
-      console.error('Ошибка при поиске продуктов:', error);
-      return [];
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Поиск при изменении debouncedQuery
   useEffect(() => {
-    const q = debouncedQuery.trim();
-    if (!q) {
-      setResults({ products: [], categories: [] });
-      setIsOpen(false);
-      return;
-    }
-
-    let active = true;
-    setIsOpen(true);
-    (async () => {
-      const products = await searchProducts(q);
-      if (active) setResults({ products, categories: [] });
-    })();
-    return () => {
-      active = false;
-    };
+    setIsOpen(Boolean(debouncedQuery.trim()));
   }, [debouncedQuery]);
 
   // Обработчик выбора результата
@@ -121,6 +87,14 @@ const HeaderSearchField = () => {
           {isLoading && <div className={styles.loading}>Поиск...</div>}
           {
             <>
+              {search.isError && (
+                <p role="alert">
+                  Не удалось обновить результаты поиска.{' '}
+                  <button onClick={() => void search.refetch()}>
+                    Повторить
+                  </button>
+                </p>
+              )}
               {categoryError && (
                 <p role="status">Категории временно недоступны</p>
               )}
@@ -156,6 +130,8 @@ const HeaderSearchField = () => {
               )}
 
               {!isLoading &&
+                !search.isError &&
+                !categoryError &&
                 visibleResults.products.length === 0 &&
                 visibleResults.categories.length === 0 && (
                   <div className={styles.noResults}>Ничего не найдено</div>

@@ -1,6 +1,7 @@
 import { StaticImageData } from 'next/image';
 
 export interface Product {
+  catalogVersion?: string;
   id: string;
   slug?: string;
   name: string;

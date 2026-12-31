@@ -37,7 +37,11 @@ flowchart TD
   Query --> Tools[ReactQueryDevtools + ToastContainer]
 ```
 
-QueryClient создаётся на уровне модуля с `staleTime=5 минут`, `retry=2`.
+QueryClient создаётся через useState отдельно для экземпляра ClientProviders
+с `staleTime=0`, `retry=2`; серверные запросы не разделяют singleton cache.
+Публичные queries используют общую политику AC-20: 25 секунд, focus/reconnect,
+ошибки обновления и no-store. Полная карта кэшей и проверок —
+[catalog-freshness.md](catalog-freshness.md).
 AuthProvider и AuthModalProvider подключены даже при выключенной кнопке входа.
 AnalyticsProvider охватывает страницы магазина; хуки отслеживания требуют этот контекст.
 Внешний Vitals reporter не использует consent-состояние аналитики.
@@ -173,12 +177,12 @@ addItem защищены от добавления недоступного то
 
 | Место                                 | Что записано в коде                                         | Ограничение                                                             |
 | ------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `/`, sitemap                          | `force-dynamic`; у главной также `revalidate=3600`          | Комментарии про ISR не гарантируют фактический cache hit                |
+| `/`, sitemap                          | `force-dynamic`; у главной `revalidate=0`                  | AC-20 запрещает ISR/public cache без durable invalidation               |
 | Витрины                               | `cache: 'no-store'`, timeout 10 s                           | Дерево и товары обновляются при серверном запросе без rebuild           |
-| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`                                         | Данные запрашиваются заново; большинство запросов без явного таймаута   |
+| Категория/товар SSR и их proxy, поиск | `cache: 'no-store'`, timeout 10 s                            | Ошибки API/DTO не считаются отсутствием товара                          |
 | Catalog-tree proxy                    | no-store, timeout 10 s, ошибка 503                          | Legacy /api/categories больше не используется витриной                  |
 | Sitemap fetch                         | no-store + AbortSignal.timeout 30 s на запрос               | Ошибка API/пагинации → HTTP 500 без частичного XML; CDN-кэш не настроен |
-| React Query                           | staleTime 5 минут, retry 2; initialData только для defaults | Состояние фильтров и SSR должны совпадать                               |
+| React Query                           | staleTime 0, public retry 1, interval 25s/focus/reconnect    | initialData только для defaults и той же версии; version switch → page 1 |
 
 ## Состояние магазина и заказ
 

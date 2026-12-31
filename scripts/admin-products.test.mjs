@@ -17,8 +17,14 @@ function loadModule(path, dependencies = {}) {
   );
   return exports;
 }
+let notifications = 0;
 const session = loadModule('src/shared/api/adminSession.ts');
 const api = loadModule('src/shared/api/adminProducts.ts', {
+  './catalogFreshness': {
+    notifyCatalogChanged: () => {
+      notifications++;
+    },
+  },
   './adminSession': session,
   './parseProduct': loadModule('src/shared/api/parseProduct.ts'),
 });
@@ -102,6 +108,11 @@ test('save sends only editorial draft + revision; publish is a separate CSRF mut
   };
   try {
     await api.saveAdminProduct(product.id, 1, draft, 'fixture-csrf', signal);
+    assert.equal(
+      notifications,
+      0,
+      'draft save must not refresh public content',
+    );
     assert.equal(calls[0].url, '/api/admin/products/id%2Fone');
     assert.deepEqual(JSON.parse(calls[0].options.body), { revision: 1, draft });
     assert.equal(calls[0].options.headers['X-CSRF-Token'], 'fixture-csrf');
@@ -146,6 +157,11 @@ test('save sends only editorial draft + revision; publish is a separate CSRF mut
       (await api.publishAdminProduct(product.id, 1, 'csrf', signal))
         .invalidation,
       'pending',
+    );
+    assert.equal(
+      notifications,
+      1,
+      'pending publish must refresh public queries immediately',
     );
     global.fetch = async () =>
       new Response('<html>gateway</html>', { status: 502 });

@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { SliderMain } from '../../components';
-import { CatalogShowcaseList } from '@/shared/components';
+import HomeCatalogShowcases from '@/shared/components/catalog/HomeCatalogShowcases';
+import { getCatalogTree } from '@/shared/api/serverCatalogTree';
 import Container from '@/shared/components/container/Container';
 import ServerStructuredData from '@/shared/components/seo/ServerStructuredData';
 import { ServerStructuredDataGenerator } from '@/shared/utils/structuredData';
@@ -14,7 +15,7 @@ export const metadata: Metadata = generateHomeMetadata();
 // Используем динамический рендеринг вместо статического
 // Это решает проблему с недоступным API во время билда
 export const dynamic = 'force-dynamic';
-export const revalidate = 3600; // Revalidate каждый час
+export const revalidate = 0;
 
 const images = [
   { src: '/Placeholred_One.webp', alt: 'Image 1', url: '/' },
@@ -28,7 +29,7 @@ const images = [
  * Ключевые оптимизации:
  * 1. Server Component - серверный рендеринг для лучшего SEO и FCP
  * 2. Параллельная загрузка данных - структурированные данные и витрины
- * 3. ISR (Incremental Static Regeneration) через fetchHomePageShowcases
+ * 3. Актуальные витрины через no-store
  * 4. Оптимизированные изображения через next/image с priority для слайдера
  *
  * Core Web Vitals целевые показатели:
@@ -45,7 +46,8 @@ export default async function Home() {
     ServerStructuredDataGenerator.generateArticlesPageSchema();
 
   // Загружаем витрины каталогов (серверный рендеринг)
-  // ISR с кешированием на 1 час (revalidate: 3600 в fetchCatalogShowcase)
+  // Каждый SSR читает текущий публичный каталог.
+  const initialTree = await getCatalogTree().catch(() => undefined);
   const showcases = await fetchHomePageShowcases(4); // 4 товара в каждой витрине
 
   return (
@@ -74,12 +76,15 @@ export default async function Home() {
               
               Below-the-Fold контент:
               - Загружается на сервере (SSR)
-              - Кешируется на 1 час (ISR)
+              - Обновляется из публичного API без TTL
               - Изображения продуктов загружаются лениво
             */}
             <section className={styles.showcasesSection}>
               <h2 className={styles.sectionTitle}>Наши каталоги</h2>
-              <CatalogShowcaseList showcases={showcases} />
+              <HomeCatalogShowcases
+                showcases={showcases}
+                initialTree={initialTree}
+              />
             </section>
           </div>
         </div>

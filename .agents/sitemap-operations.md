@@ -1,7 +1,8 @@
 # Sitemap (A-001 / #76)
 
 Публичный адрес: https://gelionaqua.ru/sitemap.xml, а не `/sitemap`.
-Next.js сериализует `src/app/sitemap.ts` в XML. Копия в public не нужна:
+`src/app/sitemap.xml/route.ts` сериализует результат `src/shared/api/buildSitemap.ts`
+в XML и явно возвращает `Cache-Control: no-store` (AC-20). Копия в public не нужна:
 она устаревала бы при изменении каталога. Домен — NEXT_PUBLIC_BASE_URL при сборке.
 
 ## Результат проверки кода

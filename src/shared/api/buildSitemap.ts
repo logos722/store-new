@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 import { getCatalogTree } from '@/shared/api/serverCatalogTree';
 import { catalogCategoryHref } from '@/shared/api/catalogTree';
 import { LIMIT_PRODUCTS_FOR_SEO } from '@/constants/seo';
-import { parseProduct } from '@/shared/api/parseProduct';
+import { parseCatalogVersion, parseProduct } from '@/shared/api/parseProduct';
 
 // The build does not depend on a running backend. Do not cache incomplete data.
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,10 @@ const staticPaths = [
 ];
 const MAX_SITEMAP_URLS = 50_000;
 
-async function getCategoryProductPaths(categoryId: string): Promise<string[]> {
+async function getCategoryProductPaths(
+  categoryId: string,
+  version: string,
+): Promise<string[]> {
   const paths = new Set<string>();
   let totalPages = 1;
   for (let page = 1; page <= totalPages; page++) {
@@ -50,6 +53,11 @@ async function getCategoryProductPaths(categoryId: string): Promise<string[]> {
       );
     }
     const data = await response.json();
+    const pageVersion = parseCatalogVersion(data);
+    if (pageVersion && pageVersion !== version)
+      throw new Error(
+        '[Sitemap] Catalog changed during generation; retry the request',
+      );
     if (
       !Array.isArray(data?.products) ||
       data.page !== page ||
@@ -77,9 +85,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (
     process.env.NEXT_PUBLIC_BASE_URL || 'https://gelionaqua.ru'
   ).replace(/\/+$/, '');
-  const { categories } = await getCatalogTree();
+  const { categories, catalogVersion } = await getCatalogTree();
   const productPaths = await Promise.all(
-    categories.map(node => getCategoryProductPaths(node.id)),
+    categories.map(node => getCategoryProductPaths(node.id, catalogVersion)),
   );
   const paths = new Set([
     ...staticPaths,

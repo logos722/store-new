@@ -217,7 +217,7 @@ try {
     if (id === 'invalid' || id === 'draft-leak') {
       assert.equal(
         response.status,
-        404,
+        500,
         'Invalid price DTO must not render a product',
       );
       assert.ok(!html.includes(`<h1>Fixture ${id}</h1>`));

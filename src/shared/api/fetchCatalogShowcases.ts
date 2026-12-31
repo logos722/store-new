@@ -19,6 +19,7 @@ async function fetchShowcase(
     if (!response.ok) throw new Error(`Catalog HTTP ${response.status}`);
     const data = parseProductPage(await response.json());
     return {
+      catalogVersion: data.catalogVersion,
       categoryId: category.id,
       title: category.name,
       slug: category.slug,

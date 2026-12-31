@@ -1,16 +1,5 @@
-import { NextResponse } from 'next/server';
-import { getCatalogTree } from '@/shared/api/serverCatalogTree';
-
+import { proxyPublicCatalog } from '@/shared/api/proxyPublicCatalog';
 export const dynamic = 'force-dynamic';
-
-export async function GET() {
-  const headers = { 'Cache-Control': 'no-store' };
-  try {
-    return NextResponse.json(await getCatalogTree(), { headers });
-  } catch {
-    return NextResponse.json(
-      { error: 'Каталог временно недоступен' },
-      { status: 503, headers },
-    );
-  }
+export async function GET(request: Request) {
+  return proxyPublicCatalog(request, 'catalog-tree');
 }

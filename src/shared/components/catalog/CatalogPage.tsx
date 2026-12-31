@@ -32,6 +32,7 @@ const CatalogPage: React.FC<CatalogPageProps> = ({
     try {
       const res = await fetch(
         `/api/catalog/${encodeURIComponent(categoryId)}?page=${page}&limit=${pageSize}`,
+        { cache: 'no-store', signal: AbortSignal.timeout(10_000) },
       );
       if (!res.ok) throw new Error(`Status ${res.status}`);
       const json: PagedCatalog = await res.json();
