@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { Product } from '@/types/product';
+import { Product, SavedProduct } from '@/types/product';
 
-type FavoriteProduct = Product;
+type FavoriteProduct = SavedProduct;
 
 interface FavoritesState {
   // Массив полных объектов товаров

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
-import { useFavoritesStore } from '@/store/useFavoritesStore';
+import { useFavoritesStore } from '@/stores/useFavoritesStore';
+import { useSavedProductsRefresh } from '@/hooks/useSavedProductsRefresh';
 import {
   GridProductCard,
   ListProductCard,
@@ -29,7 +30,6 @@ type ViewMode = 'grid' | 'list';
  * - Обработка пустого состояния
  * - SEO оптимизация с использованием SEOHead компонента
  * - Работает с обновленным useFavoritesStore, который хранит полные объекты товаров
- * - Не требует дополнительных запросов к API
  * - Оптимизирован с помощью React.memo и useCallback
  * - Поддерживает очистку всего списка избранного
  */
@@ -38,6 +38,9 @@ const FavoritesPage: React.FC = () => {
   const products = useFavoritesStore(s => s.products);
   const clearFavorites = useFavoritesStore(s => s.clearFavorites);
   const favoriteQuenty = useFavoritesStore(s => s.favoriteQuenty);
+  const removeFavorite = useFavoritesStore(s => s.removeFavorite);
+  const { mounted, refreshing, error, refresh } =
+    useSavedProductsRefresh('favorites');
 
   // SEO хук
   const { favoritesPageSEO } = useSEO();
@@ -69,6 +72,14 @@ const FavoritesPage: React.FC = () => {
 
   // Получаем SEO данные для текущего состояния
   const seoData = favoritesPageSEO(favoriteQuenty());
+
+  if (!mounted)
+    return (
+      <Container>
+        <h1>Избранное</h1>
+        <p>Загружаем избранное…</p>
+      </Container>
+    );
 
   // Рендер пустого состояния
   if (products.length === 0) {
@@ -141,6 +152,12 @@ const FavoritesPage: React.FC = () => {
         <Breadcrumbs />
 
         <div className={styles.favoritesPage}>
+          {refreshing && <p role="status">Обновляем товары…</p>}
+          {error && (
+            <p role="alert">
+              {error} <button onClick={refresh}>Повторить проверку</button>
+            </p>
+          )}
           {/* Заголовок страницы */}
           <div className={styles.header}>
             <div className={styles.titleSection}>
@@ -194,25 +211,42 @@ const FavoritesPage: React.FC = () => {
               viewMode === 'grid' ? styles.gridContainer : styles.listContainer
             }
           >
-            {products.map((product, index) =>
-              viewMode === 'grid' ? (
-                <GridProductCard
-                  key={product.id}
-                  priority={index === 0}
-                  product={{
-                    ...product,
-                    rating: 4.5,
-                    ratingCount: 25,
-                  }}
-                />
-              ) : (
-                <ListProductCard
-                  priority={index === 0}
-                  key={product.id}
-                  product={product}
-                />
-              ),
-            )}
+            {products.map((product, index) => (
+              <div key={product.id} className={styles.savedProduct}>
+                {product.previousPrice !== undefined &&
+                  product.price !== null &&
+                  product.previousPrice !== product.price && (
+                    <p role="status">
+                      Цена изменилась: {product.previousPrice.toFixed(2)} ₽ →{' '}
+                      {product.price.toFixed(2)} ₽
+                    </p>
+                  )}
+                <button
+                  className={styles.clearButton}
+                  onClick={() => removeFavorite(product.id)}
+                  aria-label={`Удалить из избранного: ${product.name}`}
+                >
+                  Удалить из избранного
+                </button>
+                {viewMode === 'grid' ? (
+                  <GridProductCard
+                    key={product.id}
+                    priority={index === 0}
+                    product={{
+                      ...product,
+                      rating: 4.5,
+                      ratingCount: 25,
+                    }}
+                  />
+                ) : (
+                  <ListProductCard
+                    priority={index === 0}
+                    key={product.id}
+                    product={product}
+                  />
+                )}
+              </div>
+            ))}
           </div>
         </div>
       </Container>

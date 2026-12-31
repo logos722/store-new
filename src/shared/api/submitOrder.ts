@@ -1,5 +1,5 @@
 import { parseOrderConfirmation, parseOrderRequest } from './orderContract';
-import type { OrderConfirmation } from './orderContract';
+import type { OrderConfirmation, OrderRequest } from './orderContract';
 
 export const PENDING_ORDER_KEY = 'pending-order-submission';
 export const ORDER_TIMEOUT_MS = 30_000;
@@ -74,6 +74,7 @@ interface SubmissionDependencies {
   exclusive: (task: () => Promise<void>) => Promise<void>;
   send?: (payload: unknown, key: string) => Promise<OrderConfirmation>;
   lookup?: (key: string) => Promise<OrderConfirmation | null>;
+  beforeNewOrder?: (request: OrderRequest) => Promise<void>;
 }
 
 // Persist key + request fingerprint, never contacts. A legacy marker has no recoverable key.
@@ -82,6 +83,7 @@ export function createOrderSubmitter({
   exclusive,
   send = requestOrder,
   lookup = lookupOrder,
+  beforeNewOrder,
 }: SubmissionDependencies) {
   let busy = false;
   return async (
@@ -122,6 +124,17 @@ export function createOrderSubmitter({
               );
             pending = { key: parsed.key, fingerprint: parsed.fingerprint };
           } else {
+            // Catalog changes must never block lookup/replay of an existing attempt.
+            try {
+              await beforeNewOrder?.(request);
+            } catch (error) {
+              throw new OrderSubmissionError(
+                error instanceof Error
+                  ? error.message
+                  : 'Не удалось проверить корзину.',
+                false,
+              );
+            }
             pending = { key: crypto.randomUUID(), fingerprint };
             storage.setItem(PENDING_ORDER_KEY, JSON.stringify(pending));
           }
@@ -172,9 +185,12 @@ export function createOrderSubmitter({
   };
 }
 
-export function createBrowserOrderSubmitter() {
+export function createBrowserOrderSubmitter(
+  beforeNewOrder?: SubmissionDependencies['beforeNewOrder'],
+) {
   return createOrderSubmitter({
     storage: window.localStorage,
+    beforeNewOrder,
     exclusive: async task => {
       if (!navigator.locks)
         throw new Error(

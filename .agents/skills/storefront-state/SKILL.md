@@ -22,11 +22,12 @@ OrderModal, mobile badges. Количество обновляется из ра
 actions и сохранённого формата. Снимки товаров могут содержать старые цены и остатки.
 
 AC-17 сохраняет полный Product в избранном и поддерживает старые записи без
-новых полей. QuantityToggleButton/addItem учитывают canPurchase/reason и nullable
-price, а CartItem сохраняет числовую цену. Нулевой остаток допускает добавление
-заявки. Автообновление persisted снимков, все quantity/checkout callers и
-серверная проверка persistent-каталога остаются объёмом AC-19; наличие локального
-snapshot не подтверждает текущую доступность. Детали —
+новых полей. AC-19 добавляет nullable price корзины, previousPrice сохранённых
+товаров и обновление по ID через refreshSavedProducts/useSavedProductsRefresh.
+При проверке UI учитывай открытие обеих страниц, header dropdown и focus;
+404/ERP missing сохраняют удаляемую строку, а 5xx/timeout/DTO error не означают
+отсутствие товара. Все quantity callers допускают stock=0/quantity>stock,
+проверяют доступность и числовые границы контракта заказа. Детали —
 [архитектура](../../architecture.md#публичный-product-dto-ac-17).
 
 Фильтры: отдельный неперсистентный store, snapshot через 300 ms. Для его query keys
@@ -54,8 +55,12 @@ Idempotency-Key. Pending marker хранит ключ/fingerprint без кон�
 lookup и повтор того же payload с тем же ключом; изменённый payload или старый
 marker без ключа не разрешают новый POST. UI и purchase используют server items/total.
 Согласованный rollout/rollback описан в [orders-contract.md](../../orders-contract.md).
-Проверки: scripts/order.test.mjs и npm run smoke:checkout включены в validate. HTTP smoke не заменяет
-проверку клавиатуры и гидратации в браузере.
+Проверки: scripts/order.test.mjs и npm run smoke:checkout включены в validate.
+Перед новым POST prepareNewCartOrder проверяет свежие данные внутри lock до
+pending marker. Проверка не вызывается при существующей попытке: новый каталог
+не должен блокировать lookup/replay. Проверяй scripts/saved-products.test.mjs
+вместе с order.test.mjs, включая изменившуюся цену, недоступность и сбой обновления.
+HTTP smoke не заменяет проверку клавиатуры и гидратации в браузере.
 
 ## Учесть провайдеры и побочные эффекты
 

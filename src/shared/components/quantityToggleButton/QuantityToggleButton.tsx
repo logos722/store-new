@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Product } from '@/types/product';
 import { canPurchaseProduct } from '@/shared/utils/productAvailability';
 import styles from './QuantityToggleButton.module.scss';
-import { useCartStore } from '@/stores/useCartStore';
+import { isRequestQuantity, useCartStore } from '@/stores/useCartStore';
 import { useCartTracking } from '@/hooks/useAnalyticsTracking';
 
 interface QuantityToggleButtonProps {
@@ -25,12 +25,18 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   const updateQuantity = useCartStore(s => s.updateQuantity);
   const addToCart = useCartStore(s => s.addItem);
   const qty = useCartStore(s => s.getQuantity(product.id));
+  const savedItem = useCartStore(s =>
+    s.items.find(item => item.id === product.id),
+  );
 
   // Аналитика
   const { trackAddToCart, trackUpdateCartQuantity } = useCartTracking();
 
   // Решение hydration error: показываем состояние только после монтирования на клиенте
   const [isClient, setIsClient] = useState(false);
+  const purchasable =
+    canPurchaseProduct(product) &&
+    (!isClient || !savedItem || canPurchaseProduct(savedItem));
 
   useEffect(() => {
     setIsClient(true);
@@ -39,7 +45,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   // Обработчик добавления товара в корзину
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!canPurchaseProduct(product)) return;
+    if (!purchasable) return;
     addToCart(product);
     trackAddToCart(product, 1);
   };
@@ -48,7 +54,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   const handleIncrease = (e: React.MouseEvent) => {
     e.stopPropagation();
     const oldQty = qty;
-    if (!canPurchaseProduct(product)) return;
+    if (!purchasable || !isRequestQuantity(qty + 1)) return;
     addToCart(product);
     trackUpdateCartQuantity(product, oldQty, oldQty + 1);
   };
@@ -61,7 +67,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
     trackUpdateCartQuantity(product, oldQty, qty - 1);
   };
 
-  if (!canPurchaseProduct(product)) {
+  if (!purchasable) {
     return null;
   }
 
@@ -93,7 +99,12 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
           −
         </button>
         <span className={styles.quantity}>{qty}</span>
-        <button type="button" className={styles.plus} onClick={handleIncrease}>
+        <button
+          type="button"
+          className={styles.plus}
+          onClick={handleIncrease}
+          disabled={!isRequestQuantity(qty + 1)}
+        >
           +
         </button>
       </div>

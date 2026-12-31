@@ -392,7 +392,10 @@ const OrderModal: React.FC<OrderModalProps> = ({
               <div key={item.id} className={styles.orderItem}>
                 <span>{item.name}</span>
                 <span>
-                  {item.quantity} × {item.price.toFixed(2)} ₽
+                  {item.quantity} ×{' '}
+                  {item.price === null
+                    ? 'Товар недоступен'
+                    : `${item.price.toFixed(2)} ₽`}
                 </span>
               </div>
             ))}

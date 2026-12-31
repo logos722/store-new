@@ -76,6 +76,51 @@ function setup(send = async () => confirmation, lookup = async () => null) {
   const options = { storage, exclusive: task => task(), send, lookup };
   return { data, options, submit: createOrderSubmitter(options) };
 }
+
+test('catalog preflight failure creates no pending marker and never sends', async () => {
+  const { data, options } = setup(async () => {
+    assert.fail('must not POST');
+  });
+  const submit = createOrderSubmitter({
+    ...options,
+    beforeNewOrder: async () => {
+      throw new Error('Catalog unavailable');
+    },
+  });
+  await assert.rejects(
+    submit(payload, () => assert.fail('must not confirm')),
+    /Catalog unavailable/,
+  );
+  assert.equal(data.size, 0);
+});
+
+test('catalog preflight is skipped on lost response lookup and same-key replay', async () => {
+  for (const lookup of [async () => confirmation, async () => null]) {
+    const { data, options } = setup(async (_payload, attemptKey) => {
+      assert.equal(attemptKey, key);
+      return confirmation;
+    }, lookup);
+    const fingerprint = Buffer.from(
+      await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(JSON.stringify(parseOrderRequest(payload))),
+      ),
+    ).toString('hex');
+    data.set(PENDING_ORDER_KEY, JSON.stringify({ key, fingerprint }));
+    let confirmed = false;
+    const submit = createOrderSubmitter({
+      ...options,
+      beforeNewOrder: async () => {
+        assert.fail('catalog must not block replay');
+      },
+    });
+    await submit(payload, () => {
+      confirmed = true;
+    });
+    assert.equal(confirmed, true);
+    assert.equal(data.size, 0);
+  }
+});
 test('request sends ids/quantities only; server snapshot and line totals validate', () => {
   assert.deepEqual(parseOrderRequest(payload).items, [
     { id: 'one', quantity: 1.5 },

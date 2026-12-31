@@ -29,6 +29,8 @@ export interface ProductImage {
   alt: string;
 }
 
+export type SavedProduct = Product & { previousPrice?: number };
+
 export type ProductAttribute = {
   definitionId: string;
 } & (
