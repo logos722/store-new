@@ -19,6 +19,9 @@ import {
   useOrderTracking,
 } from '@/hooks/useAnalyticsTracking';
 import { useNotification } from '@/hooks/useNotification';
+import { useSavedProductsRefresh } from '@/hooks/useSavedProductsRefresh';
+import { prepareNewCartOrder } from '@/shared/api/refreshSavedProducts';
+import { canPurchaseProduct } from '@/shared/utils/productAvailability';
 
 /**
  * Страница корзины
@@ -36,6 +39,14 @@ const CartPage = () => {
   const updateQuantity = useCartStore(s => s.updateQuantity);
   const removeItem = useCartStore(s => s.removeItem);
   const clearCart = useCartStore(s => s.clearCart);
+  const {
+    mounted,
+    refreshing,
+    error: refreshError,
+    refresh,
+  } = useSavedProductsRefresh('cart');
+  const hasUnavailable = cartItems.some(item => !canPurchaseProduct(item));
+  const [hasPendingOrder, setHasPendingOrder] = useState(false);
 
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,8 +59,9 @@ const CartPage = () => {
   useEffect(() => {
     const showPending = () => {
       try {
-        if (window.localStorage.getItem(PENDING_ORDER_KEY))
-          setOrderError(UNCONFIRMED_ORDER_MESSAGE);
+        const pending = !!window.localStorage.getItem(PENDING_ORDER_KEY);
+        setHasPendingOrder(pending);
+        if (pending) setOrderError(UNCONFIRMED_ORDER_MESSAGE);
       } catch {
         /* Submission handles unavailable storage before making a request. */
       }
@@ -86,9 +98,9 @@ const CartPage = () => {
     setOrderError('');
 
     try {
-      submitterRef.current ??= createBrowserOrderSubmitter();
+      submitterRef.current ??= createBrowserOrderSubmitter(prepareNewCartOrder);
       await submitterRef.current(
-        { items: cartItems, customerInfo: formData },
+        { items: useCartStore.getState().items, customerInfo: formData },
         ({ orderId, notificationWarning, items, total }) => {
           clearCart();
           trackPurchase(
@@ -118,6 +130,11 @@ const CartPage = () => {
       setOrderError(errorMessage);
       notification.error(errorMessage);
     } finally {
+      try {
+        setHasPendingOrder(!!window.localStorage.getItem(PENDING_ORDER_KEY));
+      } catch {
+        /* The submitter reports unavailable storage. */
+      }
       submittingRef.current = false;
       setIsSubmitting(false);
     }
@@ -127,8 +144,19 @@ const CartPage = () => {
     <Container>
       <div className={styles.cartPage}>
         <h1>Корзина</h1>
+        {refreshing && <p role="status">Обновляем товары…</p>}
+        {refreshError && (
+          <p role="alert">
+            {refreshError} <button onClick={refresh}>Повторить проверку</button>
+          </p>
+        )}
+        {mounted && hasUnavailable && (
+          <p role="alert">Удалите недоступные товары перед новым заказом.</p>
+        )}
 
-        {cartItems.length === 0 ? (
+        {!mounted ? (
+          <p>Загружаем корзину…</p>
+        ) : cartItems.length === 0 ? (
           <div className={styles.emptyCart}>
             <p>Ваша корзина пуста</p>
             <Link href="/catalog" className={styles.continueShopping}>
@@ -163,6 +191,11 @@ const CartPage = () => {
               <button
                 className={styles.checkoutButton}
                 onClick={handleCheckoutClick}
+                disabled={
+                  isSubmitting ||
+                  (!hasPendingOrder &&
+                    (refreshing || !!refreshError || hasUnavailable))
+                }
               >
                 Оформить заказ
               </button>

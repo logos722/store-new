@@ -127,6 +127,13 @@
 }
 
 /* Контейнеры для товаров */
+.savedProduct {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .gridContainer {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

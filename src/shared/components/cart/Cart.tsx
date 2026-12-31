@@ -5,9 +5,14 @@ import { FaShoppingCart } from 'react-icons/fa';
 import CartItem from './CartItem';
 import styles from './Cart.module.scss';
 import { useCartStore } from '@/stores/useCartStore';
+import { useSavedProductsRefresh } from '@/hooks/useSavedProductsRefresh';
 
 const Cart: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
+  const { refreshing, error, refresh } = useSavedProductsRefresh(
+    'cart',
+    isOpen,
+  );
   const cartRef = useRef<HTMLDivElement>(null);
 
   const cartItems = useCartStore(s => s.getCart());
@@ -49,6 +54,12 @@ const Cart: React.FC = () => {
 
       {isOpen && (
         <div className={styles.cartDropdown}>
+          {refreshing && <p role="status">Обновляем товары…</p>}
+          {error && (
+            <p role="alert">
+              {error} <button onClick={refresh}>Повторить проверку</button>
+            </p>
+          )}
           {cartItems.length === 0 ? (
             <p className={styles.emptyCart}>Корзина пуста</p>
           ) : (
