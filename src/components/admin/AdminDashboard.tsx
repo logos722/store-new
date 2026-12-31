@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { CatalogFreshnessStatus } from './CatalogFreshnessStatus';
 import { useEffect, useState } from 'react';
 import {
   ImportJob,
@@ -43,6 +44,7 @@ export function AdminDashboard() {
   return (
     <section className={styles.workspace}>
       <h1>Панель управления</h1>
+      <CatalogFreshnessStatus />
       <div className={styles.actions}>
         <Link href="/admin/products">Товары и редактор</Link>
         <Link href="/admin/imports">Импорт ERP и история</Link>

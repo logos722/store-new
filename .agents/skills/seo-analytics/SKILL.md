@@ -57,12 +57,16 @@ Sitemap загружает публичное API-дерево и все стр�
 Страница товара декодирует params.id один раз перед запросом API
 и сравнением со slug: smoke проверяет кириллицу, спецсимволы и буквальный `%25`
 на установленном Next.js 15.5.29. Статические маршруты перечислены
-в sitemap.ts: при добавлении страниц сверяй состав с App Router. Не включай
+в shared/api/buildSitemap.ts: при добавлении страниц сверяй состав с App Router. Не включай
 `/help`, `/articles/[slug]`, cart/favorites и параметры фильтров.
 lastmod отсутствует: текущий catalog DTO не содержит дат изменения.
 Ошибки API/JSON/пагинации прерывают генерацию с HTTP 500, без частичного XML;
 Пустая persistent категория (total=0,totalPages=0) допустима; 404 остаётся ошибкой генерации.
-Sitemap работает force-dynamic/no-store, CDN-кэш не настроен этим кодом.
+Sitemap обслуживает явный app/sitemap.xml/route.ts с force-dynamic/no-store:
+стандартный Metadata Route Next отдаёт public/must-revalidate, поэтому здесь не используется.
+AC-20 проверяет совпадение opaque version дерева и страниц, при изменении генерация
+завершается ошибкой до отправки XML. Политика и проверки —
+[catalog-freshness.md](../../catalog-freshness.md).
 Ограничение одного файла — 50 000 URL; при росте потребуется индекс Sitemap.
 После build запускай `npm run smoke:sitemap`: fixture проверяет XML, реальные
 статические маршруты, >5000 товаров, ID fallback, кодирование и отказы API.

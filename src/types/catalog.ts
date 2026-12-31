@@ -19,6 +19,7 @@ export type SortOption = 'price-asc' | 'price-desc' | 'name-asc' | 'name-desc';
  * Представляет витрину каталога для отображения на главной странице
  */
 export interface CatalogShowcase {
+  catalogVersion?: string;
   /** Уникальный идентификатор категории */
   categoryId: string;
   /** Название категории */

@@ -1,3 +1,4 @@
+import { notifyCatalogChanged } from './catalogFreshness';
 import { AdminApiError } from './adminSession';
 
 export const importStates = [
@@ -281,6 +282,7 @@ export async function loadImport(id: string, signal: AbortSignal) {
   );
   const job = parseImportJob(data.job);
   if (status !== 200 || job.id !== id) invalid();
+  notifyAppliedImport(job);
   return job;
 }
 export async function loadImportReport(
@@ -348,6 +350,7 @@ export async function mutateImport(
   if (!(action === 'apply' ? [200, 202] : [202]).includes(status)) invalid();
   const job = parseImportJob(data.job);
   if (job.id !== id) invalid();
+  notifyAppliedImport(job);
   return job;
 }
 export function canApplyReport(
@@ -406,4 +409,13 @@ export function importErrorMessage(error: unknown): string {
       return 'Слишком много запросов. Подождите перед обновлением.';
   }
   return 'Результат запроса не подтверждён. Проверьте состояние задания и историю перед повтором действия.';
+}
+
+const notifiedImports = new Set<string>();
+function notifyAppliedImport(job: ImportJob) {
+  if (job.state !== 'applied' || notifiedImports.has(job.id)) return;
+  notifiedImports.add(job.id);
+  if (notifiedImports.size > 100)
+    notifiedImports.delete(notifiedImports.values().next().value!);
+  notifyCatalogChanged();
 }

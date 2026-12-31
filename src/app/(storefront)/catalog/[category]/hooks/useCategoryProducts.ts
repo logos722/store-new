@@ -1,5 +1,11 @@
 'use client';
-import { useInfiniteQuery, QueryFunctionContext } from '@tanstack/react-query';
+import { catalogQueryOptions } from '@/shared/api/catalogFreshness';
+import { fetchCatalogTree } from '@/shared/api/catalogTree';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  QueryFunctionContext,
+} from '@tanstack/react-query';
 import { PAGE_SIZE } from '@/constants/catalogs';
 import { SortOption } from '@/types/catalog';
 import { Product } from '@/types/product';
@@ -7,6 +13,7 @@ import { parseProductPage } from '@/shared/api/parseProduct';
 import { InfiniteData } from '@tanstack/react-query';
 
 export interface CategoryPageResponse {
+  catalogVersion?: string;
   category: string; // slug или id категории (по желанию можно не использовать)
   products: Product[]; // товары на текущей странице
   page: number; // номер текущей страницы
@@ -43,7 +50,10 @@ const fetchCategoryPage = async (
 
   const res = await fetch(
     `/api/catalog/${encodeURIComponent(requestedCategory)}?${params}`,
-    { signal: ctx.signal },
+    {
+      cache: 'no-store',
+      signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(10_000)]),
+    },
   );
   if (!res.ok) {
     throw new Error(`Ошибка получения товаров: ${res.status}`);
@@ -62,6 +72,7 @@ export function useCategoryProducts(
   initialData?: CategoryPageResponse | null,
   catalogVersion = '',
 ) {
+  const client = useQueryClient();
   const isInitialQuery =
     filters.selectedCategories.length === 0 &&
     filters.priceRange.min === 0 &&
@@ -94,12 +105,25 @@ export function useCategoryProducts(
       filters.sort,
       catalogVersion,
     ],
-    staleTime: 5 * 60_000,
-    queryFn: fetchCategoryPage,
+    ...catalogQueryOptions,
+    queryFn: async ctx => {
+      const page = await fetchCategoryPage(ctx);
+      if (page.catalogVersion && page.catalogVersion !== catalogVersion) {
+        const tree = await fetchCatalogTree('', ctx.signal);
+        client.setQueryData(['catalog-tree'], tree);
+        throw new Error(
+          'Каталог обновился. Загружаем первую страницу новой версии.',
+        );
+      }
+      return page;
+    },
     enabled: Boolean(categorySlug),
     initialPageParam: 1,
     initialData:
-      initialData && isInitialQuery
+      initialData &&
+      isInitialQuery &&
+      (!initialData.catalogVersion ||
+        initialData.catalogVersion === catalogVersion)
         ? { pages: [initialData], pageParams: [1] }
         : undefined,
     getNextPageParam: last =>

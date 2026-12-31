@@ -17,6 +17,7 @@ function loadModule(path, dependencies = {}) {
   );
   return exports;
 }
+let notifications = 0;
 const sessionModule = loadModule('src/shared/api/adminSession.ts');
 const {
   parseCategory,
@@ -26,6 +27,11 @@ const {
   mutateAdminReference,
   referenceErrorMessage,
 } = loadModule('src/shared/api/adminReferences.ts', {
+  './catalogFreshness': {
+    notifyCatalogChanged: () => {
+      notifications++;
+    },
+  },
   './adminSession': sessionModule,
 });
 const category = {
@@ -148,6 +154,11 @@ test('mutations preserve revision/CSRF and never retry or accept ambiguous succe
     'fixture-csrf',
     signal,
   );
+  assert.equal(
+    notifications,
+    1,
+    'pending reference mutation refreshes public queries',
+  );
   assert.deepEqual(JSON.parse(calls[0].options.body), body);
   assert.equal(calls[0].options.headers['X-CSRF-Token'], 'fixture-csrf');
   for (const status of [401, 403, 409, 422, 429, 503]) {
@@ -221,4 +232,8 @@ test('mutations preserve revision/CSRF and never retry or accept ambiguous succe
     ),
     /цикл/,
   );
+});
+
+test('successful mutations signal exactly once each, including reference DELETE', () => {
+  assert.equal(notifications, 2);
 });

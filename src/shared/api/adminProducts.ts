@@ -1,3 +1,4 @@
+import { notifyCatalogChanged } from './catalogFreshness';
 import { AdminApiError } from './adminSession';
 import { parseProduct } from './parseProduct';
 import type { Product } from '@/types/product';
@@ -341,6 +342,7 @@ export async function publishAdminProduct(
     product.publication !== 'published'
   )
     invalid();
+  notifyCatalogChanged();
   return { product, invalidation: data.invalidation as 'pending' | 'complete' };
 }
 

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { getCatalogTree } from '@/shared/api/serverCatalogTree';
 import { getApiUrl } from '@/shared/utils/getApiUrl';
 import { parseProduct } from '@/shared/api/parseProduct';
@@ -24,27 +25,18 @@ type PageProps = {
  * Получает данные продукта с сервера
  * Используется для генерации метаданных
  */
-async function getProduct(id: string): Promise<Product> {
-  const baseUrl = getApiUrl();
-
-  try {
-    const res = await fetch(
-      `${baseUrl}/api/product/${encodeURIComponent(id)}`,
-      {
-        cache: 'no-store',
-      },
-    );
-
-    if (!res.ok) {
-      notFound();
-    }
-
-    return parseProduct(await res.json());
-  } catch (error) {
-    console.error('Error fetching product for metadata:', error);
-    notFound();
-  }
-}
+const getProduct = cache(async (id: string): Promise<Product> => {
+  const response = await fetch(
+    `${getApiUrl()}/api/product/${encodeURIComponent(id)}`,
+    {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+    },
+  );
+  if (response.status === 404) notFound();
+  if (!response.ok) throw new Error('Каталог временно недоступен');
+  return parseProduct(await response.json());
+});
 
 /**
  * Генерирует метаданные для страницы продукта на сервере

@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  CATALOG_REFRESH_INTERVAL,
+  subscribeCatalogChanges,
+} from '@/shared/api/catalogFreshness';
 import { useCallback, useEffect, useState } from 'react';
 import {
   refreshSavedProducts,
@@ -32,8 +36,22 @@ export function useSavedProductsRefresh(
   useEffect(() => {
     if (!enabled) return;
     void refresh();
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    const refreshVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine)
+        void refresh();
+    };
+    const timer = window.setInterval(refreshVisible, CATALOG_REFRESH_INTERVAL);
+    window.addEventListener('focus', refreshVisible);
+    window.addEventListener('online', refreshVisible);
+    document.addEventListener('visibilitychange', refreshVisible);
+    const unsubscribe = subscribeCatalogChanges(refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshVisible);
+      window.removeEventListener('online', refreshVisible);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      unsubscribe();
+    };
   }, [enabled, refresh]);
 
   return { mounted, refreshing, error, refresh };

@@ -9,6 +9,7 @@ import { useCartTracking } from '@/hooks/useAnalyticsTracking';
 
 interface QuantityToggleButtonProps {
   product: Product;
+  disabled?: boolean;
 }
 
 /**
@@ -21,6 +22,7 @@ interface QuantityToggleButtonProps {
  */
 const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   product,
+  disabled = false,
 }) => {
   const updateQuantity = useCartStore(s => s.updateQuantity);
   const addToCart = useCartStore(s => s.addItem);
@@ -45,7 +47,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   // Обработчик добавления товара в корзину
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!purchasable) return;
+    if (!purchasable || disabled) return;
     addToCart(product);
     trackAddToCart(product, 1);
   };
@@ -54,7 +56,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   const handleIncrease = (e: React.MouseEvent) => {
     e.stopPropagation();
     const oldQty = qty;
-    if (!purchasable || !isRequestQuantity(qty + 1)) return;
+    if (!purchasable || disabled || !isRequestQuantity(qty + 1)) return;
     addToCart(product);
     trackUpdateCartQuantity(product, oldQty, oldQty + 1);
   };
@@ -62,6 +64,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   // Обработчик уменьшения количества
   const handleDecrease = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (disabled) return;
     const oldQty = qty;
     updateQuantity(product.id, qty - 1);
     trackUpdateCartQuantity(product, oldQty, qty - 1);
@@ -78,7 +81,11 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
   if (!isClient) {
     return (
       <div className={styles.wrapper}>
-        <button className={styles.addBtn} onClick={handleAddToCart}>
+        <button
+          disabled={disabled}
+          className={styles.addBtn}
+          onClick={handleAddToCart}
+        >
           {addLabel}
         </button>
       </div>
@@ -90,12 +97,18 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
       <button
         type="button"
         className={`${styles.addBtn} ${qty > 0 ? styles.hidden : ''}`}
+        disabled={disabled}
         onClick={handleAddToCart}
       >
         {addLabel}
       </button>
       <div className={`${styles.counter} ${qty === 0 ? styles.hidden : ''}`}>
-        <button type="button" className={styles.minus} onClick={handleDecrease}>
+        <button
+          type="button"
+          className={styles.minus}
+          disabled={disabled}
+          onClick={handleDecrease}
+        >
           −
         </button>
         <span className={styles.quantity}>{qty}</span>
@@ -103,7 +116,7 @@ const QuantityToggleButton: React.FC<QuantityToggleButtonProps> = ({
           type="button"
           className={styles.plus}
           onClick={handleIncrease}
-          disabled={!isRequestQuantity(qty + 1)}
+          disabled={disabled || !isRequestQuantity(qty + 1)}
         >
           +
         </button>

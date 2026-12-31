@@ -1,3 +1,4 @@
+import { notifyCatalogChanged } from './catalogFreshness';
 import { AdminApiError } from './adminSession';
 
 export interface AdminCategory {
@@ -224,6 +225,7 @@ export async function mutateAdminReference(
   );
   if (method === 'DELETE') {
     if (response.status !== 204) invalid();
+    notifyCatalogChanged();
     return;
   }
   if (response.status !== (method === 'POST' ? 201 : 200)) invalid();
@@ -234,6 +236,7 @@ export async function mutateAdminReference(
       ? parseCategory(data.category)
       : parseDefinition(data.definition);
   if (id && item.id !== id) invalid();
+  notifyCatalogChanged();
 }
 
 export function referenceErrorMessage(error: unknown): string {
