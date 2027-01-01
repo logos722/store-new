@@ -16,6 +16,9 @@ export default function CatalogCategories({
   initialTree: CatalogTree;
 }) {
   const { data = initialTree, isError, refetch } = useCatalogTree(initialTree);
+  const rootCategories = data.categories.filter(
+    category => category.parentId === null,
+  );
   return (
     <Container>
       <Breadcrumbs />
@@ -27,9 +30,9 @@ export default function CatalogCategories({
             <button onClick={() => refetch()}>Повторить</button>
           </p>
         )}
-        {data.categories.length === 0 && <p>Категорий пока нет</p>}
+        {rootCategories.length === 0 && <p>Категорий пока нет</p>}
         <div className={styles.categories}>
-          {data.categories.map(category => (
+          {rootCategories.map(category => (
             <LinkTrack
               key={category.id}
               href={catalogCategoryHref(category)}
