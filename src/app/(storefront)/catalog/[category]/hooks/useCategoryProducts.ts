@@ -1,5 +1,6 @@
 'use client';
 import { catalogQueryOptions } from '@/shared/api/catalogFreshness';
+import { catalogPriceParams } from '@/shared/api/catalogPriceParams';
 import { fetchCatalogTree } from '@/shared/api/catalogTree';
 import {
   useInfiniteQuery,
@@ -40,8 +41,7 @@ const fetchCategoryPage = async (
   const params = new URLSearchParams({
     page: String(page),
     limit: String(PAGE_SIZE),
-    minPrice: String(priceMin),
-    maxPrice: String(priceMax),
+    ...catalogPriceParams(priceMin, priceMax),
     inStock: inStock ? '1' : '0',
     sort: sortOption,
   });

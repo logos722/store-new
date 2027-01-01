@@ -132,6 +132,9 @@ test('a version change between pages never appends mixed data and a new query st
     'src/app/(storefront)/catalog/[category]/hooks/useCategoryProducts.ts',
     {
       '@/shared/api/catalogFreshness': freshness,
+      '@/shared/api/catalogPriceParams': load(
+        'src/shared/api/catalogPriceParams.ts',
+      ),
       '@/shared/api/catalogTree': treeApi,
       '@/shared/api/parseProduct': parsers,
       '@/constants/catalogs': { PAGE_SIZE: 20 },
@@ -223,6 +226,9 @@ test('home preserves SSR initialData before the tree query resolves and rejects 
         useCatalogTree: () => ({ isPending: true }),
       },
       '@/shared/api/catalogFreshness': freshness,
+      '@/shared/api/catalogPriceParams': load(
+        'src/shared/api/catalogPriceParams.ts',
+      ),
       '@/shared/api/catalogTree': treeApi,
       '@/shared/api/parseProduct': parsers,
       './CatalogShowcaseList': { default: () => null },
@@ -333,6 +339,9 @@ test('search and detail reject a response for another public token instead of ca
       'react/jsx-runtime': jsxRuntime,
       '@tanstack/react-query': queries,
       '@/shared/api/catalogFreshness': freshness,
+      '@/shared/api/catalogPriceParams': load(
+        'src/shared/api/catalogPriceParams.ts',
+      ),
       '@/shared/api/catalogTree': treeApi,
       '@/shared/api/parseProduct': parsers,
       '@/shared/hooks/useCatalogTree': {

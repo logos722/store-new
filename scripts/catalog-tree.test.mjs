@@ -93,3 +93,28 @@ test('fetch does not cache, propagates API/JSON failures, and accepts a genuinel
     globalThis.fetch = original;
   }
 });
+
+test('default catalog price range keeps nullable-price products; explicit ranges stay bounded', () => {
+  const priceExports = {};
+  new Function(
+    'exports',
+    ts.transpileModule(
+      readFileSync('src/shared/api/catalogPriceParams.ts', 'utf8'),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+  )(priceExports);
+  assert.deepEqual(priceExports.catalogPriceParams(0, 100_000), {});
+  assert.deepEqual(priceExports.catalogPriceParams(0, 500), {
+    minPrice: '0',
+    maxPrice: '500',
+  });
+  assert.deepEqual(priceExports.catalogPriceParams(10, 100_000), {
+    minPrice: '10',
+    maxPrice: '100000',
+  });
+});

@@ -304,3 +304,7 @@ critters → beasties@0.5.7. Babel parser/core как прямые неиспо�
 ключа из замечания DEPLOYMENT здесь не проверены.
 
 Pre-commit и CI используют npm run validate; подробности: [guard](commit-guard.md).
+
+AC-24: начальный/reset диапазон цены 0–100000 не отправляет minPrice/maxPrice.
+SSR и клиент используют catalogPriceParams; явный изменённый диапазон сохраняет
+ценовой фильтр. Это оставляет price=null карточки в обычном каталоге.
