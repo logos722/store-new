@@ -13,7 +13,8 @@ const category = (id, parentId, name, slug = id, aliases = []) => ({
   slug,
   aliases,
   sortOrder: 0,
-  productCount: 1,
+  productCount:
+    id === 'leaf' || id === (mode === 'moved' ? 'other' : 'root') ? 1 : 0,
 });
 function categories() {
   if (mode === 'empty') return [];
@@ -21,20 +22,23 @@ function categories() {
     category(
       'root',
       null,
-      'ПВХ',
+      mode === 'moved' ? 'Полимеры' : 'ПВХ',
       mode === 'moved' ? 'polymer' : 'PVC',
       mode === 'moved' ? ['PVC'] : [],
     ),
     category('other', null, 'Инструменты'),
     category(
       'leaf',
-      mode === 'moved' ? 'other' : 'root',
+      mode === 'promoted' ? null : mode === 'moved' ? 'other' : 'root',
       mode === 'moved' ? 'Новые трубы' : 'Трубы',
       mode === 'moved' ? 'new-pipes' : 'pipes',
       mode === 'moved' ? ['pipes'] : [],
     ),
     ...(mode !== 'initial'
-      ? [category('new', 'leaf', 'Созданная подкатегория')]
+      ? [
+          category('new', 'leaf', 'Созданная подкатегория'),
+          category('new-root', null, 'Новый раздел'),
+        ]
       : []),
   ];
 }
@@ -129,6 +133,15 @@ async function html(path, status = 200) {
   assert.equal(response.status, status, `${path}\n${output}`);
   return response.text();
 }
+async function catalogCards(expectedCount) {
+  // Inspect rendered cards, excluding the full tree in the hydration payload/menu.
+  const cards =
+    (await html('/catalog')).match(
+      /<a\b[^>]*class="[^"]*categoryCard[^"]*"[^>]*>[\s\S]*?<\/a>/g,
+    ) || [];
+  assert.equal(cards.length, expectedCount);
+  return cards.join('\n');
+}
 try {
   let ready = false;
   for (let attempt = 0; attempt < 120; attempt++) {
@@ -142,16 +155,31 @@ try {
     await delay(250);
   }
   assert.ok(ready, output);
-  assert.match(await html('/catalog'), /Трубы/);
+  const initialCards = await catalogCards(2);
+  assert.match(initialCards, /href="\/catalog\/PVC"/);
+  assert.match(initialCards, /<h2>ПВХ<\/h2>/);
+  assert.match(initialCards, /Товаров: <!-- -->1/);
+  assert.doesNotMatch(initialCards, /Трубы|\/catalog\/pipes/);
   assert.match(await html('/catalog/PVC'), /Товар потомка/);
   assert.equal(requests.at(-1).pathname, '/api/catalog/root');
+  assert.match(await html('/catalog/pipes'), /Товар потомка/);
+  assert.equal(requests.at(-1).pathname, '/api/catalog/leaf');
   await html('/catalog/unknown', 404);
   assert.match(await html('/product/fixture-item'), /\/catalog\/pipes/);
   mode = 'created';
-  assert.match(await html('/catalog'), /Созданная подкатегория/);
+  const createdCards = await catalogCards(3);
+  assert.match(createdCards, /Новый раздел/);
+  assert.doesNotMatch(createdCards, /Созданная подкатегория|Трубы/);
   assert.match(await html('/sitemap.xml'), /\/catalog\/new</);
   assert.match(await html('/catalog/new'), /Созданная подкатегория/);
+  mode = 'promoted';
+  assert.match(await catalogCards(4), /href="\/catalog\/pipes"/);
   mode = 'moved';
+  const movedCards = await catalogCards(3);
+  assert.match(movedCards, /<h2>Полимеры<\/h2>/);
+  assert.match(movedCards, /href="\/catalog\/polymer"/);
+  assert.match(movedCards, /<h2>Полимеры<\/h2>[\s\S]*?Товаров: <!-- -->0/);
+  assert.doesNotMatch(movedCards, /Новые трубы|Созданная подкатегория/);
   const alias = await fetch(`${origin}/catalog/PVC?category=leaf`, {
     redirect: 'manual',
   });
@@ -186,9 +214,9 @@ try {
     await html('/catalog/PVC', 500);
   }
   mode = 'created';
-  assert.match(await html('/catalog'), /Созданная подкатегория/);
+  assert.match(await catalogCards(3), /Новый раздел/);
   console.log(
-    'PASS catalog: creation without rebuild, ID requests, canonical aliases, move ancestry, product breadcrumbs, empty tree/categories, API/JSON failures and recovery',
+    'PASS catalog: root-only cards, creation/promotion/rename/move without rebuild, ID requests, direct descendants, canonical aliases, move ancestry, product breadcrumbs, empty tree/categories, API/JSON failures and recovery',
   );
   if (process.argv.includes('--browser')) {
     console.log(`BROWSER_FIXTURE_URL=${origin}`);
