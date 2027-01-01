@@ -101,3 +101,7 @@ durable invalidation на backend.
 Изменения данных товара проверь также в metadata, JSON-LD и изображениях.
 Для дерева выполни node --test scripts/catalog-tree.test.mjs и npm run smoke:catalog
 (создание/rename/move/aliases/пустота/отказ без rebuild). Выполни lint/typecheck, а для маршрутов и SSR — build на версиях из lockfile.
+
+AC-24: начальный/reset диапазон цены 0–100000 не отправляет minPrice/maxPrice.
+SSR и клиент используют catalogPriceParams; явный изменённый диапазон сохраняет
+ценовой фильтр. Это оставляет price=null карточки в обычном каталоге.

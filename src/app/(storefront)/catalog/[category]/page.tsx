@@ -2,6 +2,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getApiUrl } from '@/shared/utils/getApiUrl';
+import { catalogPriceParams } from '@/shared/api/catalogPriceParams';
 import { getCatalogTree } from '@/shared/api/serverCatalogTree';
 import {
   resolveCatalogCategory,
@@ -28,8 +29,7 @@ async function getCategoryProducts(id: string) {
   const query = new URLSearchParams({
     page: '1',
     limit: String(PAGE_SIZE),
-    minPrice: '0',
-    maxPrice: '100000',
+    ...catalogPriceParams(0, 100_000),
     inStock: '0',
     sort: 'name-asc',
   });
