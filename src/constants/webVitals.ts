@@ -11,9 +11,7 @@ import type { WebVitalsConfig } from '@/types/webVitals';
  */
 export const WEB_VITALS_CONFIG: WebVitalsConfig = {
   // Включить сбор метрик (отключите для development если не нужно)
-  enabled:
-    process.env.NODE_ENV === 'production' ||
-    process.env.NEXT_PUBLIC_WEB_VITALS_ENABLED === 'true',
+  enabled: process.env.NEXT_PUBLIC_WEB_VITALS_ENABLED === 'true',
 
   // API endpoint для отправки метрик
   endpoint: '/api/web-vitals',

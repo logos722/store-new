@@ -6,6 +6,7 @@ import styles from '../layout.module.scss';
 import ClientProviders from '@/components/сlientProviders/ClientProviders';
 import MobileBottomNavigation from '@/shared/components/mobileBottomNavigation/MobileBottomNavigation';
 import { AnalyticsProvider } from '@/context/analytics/AnalyticsProvider';
+import { AnalyticsConsentProvider } from '@/context/analytics/AnalyticsConsentProvider';
 import { ANALYTICS_CONFIG } from '@/constants/analytics';
 import { WebVitalsReporter } from '@/components/webVitals/WebVitalsReporter';
 import { WEB_VITALS_CONFIG } from '@/constants/webVitals';
@@ -75,8 +76,8 @@ export const metadata: Metadata = {
     images: ['/images/og-image.jpg'],
   },
   verification: {
-    google: process.env.GOOGLE_SITE_VERIFICATION,
-    yandex: process.env.YANDEX_VERIFICATION,
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    yandex: process.env.YANDEX_VERIFICATION || undefined,
   },
   category: 'shopping',
   other: {
@@ -166,33 +167,38 @@ export default function RootLayout({
 
         {/* 
           Аналитика: Яндекс.Метрика + Google Analytics 4
-          Встроенное Cookie уведомление (информационное, не блокирует аналитику)
+          Согласие на аналитику управляет счётчиками и Web Vitals
         */}
-        <AnalyticsProvider config={ANALYTICS_CONFIG}>
-          {/* Web Vitals: мониторинг производительности */}
-          <WebVitalsReporter config={WEB_VITALS_CONFIG} />
+        <AnalyticsConsentProvider
+          config={ANALYTICS_CONFIG}
+          vitalsEnabled={WEB_VITALS_CONFIG.enabled}
+        >
+          <AnalyticsProvider config={ANALYTICS_CONFIG}>
+            {/* Web Vitals: мониторинг производительности */}
+            <WebVitalsReporter config={WEB_VITALS_CONFIG} />
 
-          <ClientProviders>
-            <div className={styles.layout}>
-              {/* Skip to main content для доступности */}
-              <a href="#main-content" className={styles.skipLink}>
-                Перейти к основному содержанию
-              </a>
+            <ClientProviders>
+              <div className={styles.layout}>
+                {/* Skip to main content для доступности */}
+                <a href="#main-content" className={styles.skipLink}>
+                  Перейти к основному содержанию
+                </a>
 
-              <Header />
+                <Header />
 
-              {/* Основной контент с семантической разметкой */}
-              <main id="main-content" className={styles.main} role="main">
-                {children}
-              </main>
+                {/* Основной контент с семантической разметкой */}
+                <main id="main-content" className={styles.main} role="main">
+                  {children}
+                </main>
 
-              <Footer />
-            </div>
+                <Footer />
+              </div>
 
-            {/* Мобильная нижняя навигация вынесена за пределы .layout для корректного position: fixed */}
-            <MobileBottomNavigation />
-          </ClientProviders>
-        </AnalyticsProvider>
+              {/* Мобильная нижняя навигация вынесена за пределы .layout для корректного position: fixed */}
+              <MobileBottomNavigation />
+            </ClientProviders>
+          </AnalyticsProvider>
+        </AnalyticsConsentProvider>
 
         {/* Структурированные данные добавляются на каждой странице индивидуально */}
       </body>

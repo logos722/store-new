@@ -27,7 +27,8 @@ Backend Express, база данных, reverse proxy и основной runboo
 
 ```mermaid
 flowchart TD
-  Layout[StorefrontRootLayout: metadata и шрифт] --> Analytics[AnalyticsProvider и cookie notice]
+  Layout[StorefrontRootLayout: metadata и шрифт] --> Consent[AnalyticsConsentProvider]
+  Consent --> Analytics[AnalyticsProvider и counters]
   Analytics --> Vitals[WebVitalsReporter]
   Analytics --> Query[ClientProviders: QueryClientProvider]
   Query --> Auth[AuthProvider]
@@ -44,7 +45,7 @@ QueryClient создаётся через useState отдельно для эк�
 [catalog-freshness.md](catalog-freshness.md).
 AuthProvider и AuthModalProvider подключены даже при выключенной кнопке входа.
 AnalyticsProvider охватывает страницы магазина; хуки отслеживания требуют этот контекст.
-Внешний Vitals reporter не использует consent-состояние аналитики.
+Vitals reporter использует тот же consent-контекст; admin layout его не монтирует.
 
 Публичные страницы находятся в `src/app/(storefront)`, URL сохранены.
 Корневой layout `(storefront)` содержит прежнюю оболочку; `global-not-found.tsx`
@@ -243,9 +244,10 @@ Schema.org остаются прежними; SEOHead записывает JSON 
   показано явное сообщение о недоступности отправки и mailto/tel из COMPANY_INFO
   (includeContactOptions). Сервиса обращений в текущем Express нет.
   Карта загружается внешним Yandex Maps script.
-- AnalyticsProvider загружает Метрику/GA через next/script при наличии config;
-  cookie notice лишь подтверждает показ. `NEXT_PUBLIC_ANALYTICS_REQUIRE_CONSENT`
-  объявлен в окружении, но не управляет этим кодом (A-08).
+- AnalyticsConsentProvider хранит отдельный versioned выбор и управляет SDK/events/
+  Vitals. До согласия scripts не монтируются; старое notice не является согласием.
+  Footer открывает настройки, отказ останавливает counters с reload. Конфигурация
+  CI/Docker/verification и приёмка — [analytics-configuration.md](analytics-configuration.md).
 - useAnalyticsTracking оборачивает ecommerce/UI events; не все события подключены
   к UI. RouteListener управляет только навигационным overlay, не page views.
 - WebVitalsReporter динамически импортирует web-vitals, отправляет beacon/fetch

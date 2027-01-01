@@ -76,14 +76,15 @@ AC-20 проверяет совпадение opaque version дерева и с�
 
 Сверяй constants, provider, `.env.example`, Dockerfile и workflow. Публичная
 конфигурация встраивается при build, GA_API_SECRET должен оставаться серверным.
-`NEXT_PUBLIC_ANALYTICS_REQUIRE_CONSENT` сейчас не читается, notice только
-информационный. Не обещай, что этот флаг блокирует загрузку скриптов (A-08).
+AnalyticsConsentProvider управляет SDK, events и Vitals. Политика по умолчанию
+требует явного согласия; false/неверное значение REQUIRE_CONSENT блокирует build. Настройки, storage,
+выключение и порядок выпуска — в [конфигурации](../../analytics-configuration.md).
 
-У `WEB_VITALS_CONFIG.enabled` сейчас production OR env=true: env=false не отключает
-production. Reporter отправляет `/api/web-vitals`; проверь production proxy до
-изменения Next handler. Handler должен принимать значение 0, валидировать поля,
-проверять credentials/ответ GA, иметь ограничение времени. Изолированная проверка
-использует mock fetch и не отправляет метрики наружу (A-07).
+WEB_VITALS_ENABLED=false отключает reporter/collector в production. Collector
+ограничивает body, принимает 0, проверяет поля, credentials/ответ и timeout.
+GA_API_SECRET остаётся runtime-only; отсутствие настройки даёт no-op 204.
+Проверяй scripts/analytics.test.mjs и production Nginx proxy; внешних отправок
+из fixtures быть не должно.
 
 Для tracking проверь момент готовности и быстрые действия до lazyOnload. Функция
 trackPageView существует, но router listener её не вызывает. Избранное и два

@@ -101,11 +101,10 @@ export interface GoogleAnalyticsConfig {
 /**
  * Объединенная конфигурация аналитики
  *
- * ПРИМЕЧАНИЕ: Поле requireConsent удалено.
- * Теперь используется информационный баннер о cookies (не блокирует аналитику).
- * Аналитика загружается сразу при наличии конфигурации.
+ * Согласие и отказ хранятся отдельно от прежнего информационного уведомления.
  */
 export interface AnalyticsConfig {
+  requireConsent?: true;
   yandexMetrika?: YandexMetrikaConfig;
   googleAnalytics?: GoogleAnalyticsConfig;
   debug?: boolean;

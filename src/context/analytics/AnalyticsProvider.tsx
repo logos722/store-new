@@ -1,20 +1,19 @@
 'use client';
 
 /**
- * Провайдер системы аналитики с интегрированным Cookie уведомлением
+ * Провайдер счётчиков и событий с проверкой разрешения на аналитику
  *
  * Интегрирует:
  * - Яндекс.Метрика (основной для СНГ)
  * - Google Analytics 4 (резервный + международная аудитория)
- * - Информационный баннер о cookies (не требует согласия, только уведомляет)
+ * - Разрешение на загрузку счётчиков из AnalyticsConsentProvider
  *
  * Особенности:
  * - Безопасная загрузка скриптов через next/script
  * - Обработка ошибок для каждого провайдера независимо
  * - Поддержка Server Components через клиентский контекст
  * - TypeScript типизация для всех событий
- * - Аналитика загружается сразу (без ожидания согласия)
- * - Информационный баннер показывается один раз
+ * - Счётчики и события заблокированы до разрешения
  */
 
 import React, {
@@ -36,7 +35,7 @@ import {
   BeginCheckoutEvent,
   PurchaseEvent,
 } from '@/types/analytics';
-import styles from '@/components/cookieConsent/CookieConsent.module.scss';
+import { useAnalyticsPermission } from './AnalyticsConsentProvider';
 
 interface AnalyticsContextType extends IAnalyticsProvider {
   isReady: boolean;
@@ -52,154 +51,36 @@ interface AnalyticsProviderProps {
   children: React.ReactNode;
 }
 
-/**
- * Константы для работы с Cookie уведомлением
- * (Информационный баннер, не запрос согласия)
- */
-const COOKIE_NOTICE_KEY = 'cookie-notice-acknowledged';
-const NOTICE_VERSION = '1';
-
-/**
- * Проверить, было ли показано уведомление о cookies
- */
-function wasNoticeShown(): boolean {
-  if (typeof window === 'undefined') return false;
-
-  try {
-    const stored = localStorage.getItem(COOKIE_NOTICE_KEY);
-    if (!stored) return false;
-
-    const parsed = JSON.parse(stored);
-
-    // Проверяем версию уведомления
-    if (parsed.version !== NOTICE_VERSION) {
-      return false;
-    }
-
-    return parsed.acknowledged === true;
-  } catch (error) {
-    console.error('Error reading cookie notice:', error);
-    return false;
-  }
-}
-
-/**
- * Сохранить факт показа уведомления
- */
-function markNoticeAsShown(): void {
-  if (typeof window === 'undefined') return;
-
-  try {
-    localStorage.setItem(
-      COOKIE_NOTICE_KEY,
-      JSON.stringify({
-        version: NOTICE_VERSION,
-        acknowledged: true,
-        timestamp: new Date().toISOString(),
-      }),
-    );
-  } catch (error) {
-    console.error('Error saving cookie notice:', error);
-  }
-}
-
-/**
- * Компонент информационного уведомления о cookies
- *
- * УПРОЩЕННАЯ ВЕРСИЯ:
- * - Показывается один раз при первом посещении
- * - Не блокирует загрузку аналитики
- * - Только информирует пользователя (одна кнопка "Понятно")
- * - Минималистичный дизайн
- */
-interface CookieNoticeProps {
-  onClose: () => void;
-}
-
-function CookieNotice({ onClose }: CookieNoticeProps) {
-  return (
-    <div className={styles.overlay}>
-      <div className={styles.banner} role="dialog" aria-label="Cookie notice">
-        <div className={styles.content}>
-          <h3 className={styles.title}>🍪 Мы используем cookies</h3>
-
-          <p className={styles.description}>
-            Наш сайт использует cookies для улучшения работы и анализа
-            посещаемости. Продолжая использовать сайт, вы соглашаетесь с
-            использованием cookies. Ваши данные обрабатываются в соответствии с
-            политикой конфиденциальности.
-          </p>
-
-          <div className={styles.actions}>
-            <button
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              onClick={onClose}
-              type="button"
-              aria-label="Закрыть уведомление о cookies"
-            >
-              Понятно
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function AnalyticsProvider({
   config,
   children,
 }: AnalyticsProviderProps) {
   const [isReady, setIsReady] = useState(false);
 
-  // Состояние для показа информационного баннера о cookies
-  const [showNotice, setShowNotice] = useState(false);
-
-  // Проверяем, нужно ли показать уведомление при монтировании
-  useEffect(() => {
-    // Показываем только если есть хотя бы одна аналитика и уведомление не было показано
-    const hasAnalytics = !!(config.yandexMetrika || config.googleAnalytics);
-    const noticeWasShown = wasNoticeShown();
-
-    if (hasAnalytics && !noticeWasShown) {
-      // Небольшая задержка для улучшения UX (не показываем сразу при загрузке)
-      const timer = setTimeout(() => {
-        setShowNotice(true);
-      }, 1000);
-
-      return () => clearTimeout(timer);
-    }
-  }, [config.yandexMetrika, config.googleAnalytics]);
-
-  /**
-   * Обработчик закрытия уведомления о cookies
-   */
-  const handleNoticeAcknowledge = useCallback(() => {
-    markNoticeAsShown();
-    setShowNotice(false);
-
-    if (config.debug) {
-      console.log('🍪 Cookie notice acknowledged');
-    }
-  }, [config.debug]);
+  const { allowed } = useAnalyticsPermission();
 
   /**
    * Хелпер для безопасного выполнения аналитики
-   * (без проверки согласия - аналитика всегда работает)
+   * Блокирует отправку событий при отсутствии разрешения.
    */
   const executeAnalytics = useCallback(
     (callback: () => void, eventName: string) => {
+      if (!allowed) return;
       try {
         callback();
       } catch (error) {
         console.error(`Analytics ${eventName} error:`, error);
       }
     },
-    [],
+    [allowed],
   );
 
   // Проверяем готовность аналитики после загрузки скриптов
   useEffect(() => {
+    if (!allowed) {
+      setIsReady(false);
+      return;
+    }
     const checkReady = () => {
       const ymReady = config.yandexMetrika
         ? typeof window.ym !== 'undefined'
@@ -237,13 +118,14 @@ export function AnalyticsProvider({
       clearTimeout(timer1);
       clearTimeout(timer2);
     };
-  }, [config.yandexMetrika, config.googleAnalytics, config.debug]);
+  }, [config.yandexMetrika, config.googleAnalytics, config.debug, allowed]);
 
   /**
    * Отслеживание просмотра страницы
    */
   const trackPageView = useCallback(
     (url: string, title?: string) => {
+      if (!allowed) return;
       try {
         // Яндекс.Метрика
         if (config.yandexMetrika && window.ym) {
@@ -275,7 +157,7 @@ export function AnalyticsProvider({
         console.error('Analytics trackPageView error:', error);
       }
     },
-    [config],
+    [config, allowed],
   );
 
   /**
@@ -283,6 +165,7 @@ export function AnalyticsProvider({
    */
   const trackEvent = useCallback(
     (event: CustomEvent) => {
+      if (!allowed) return;
       try {
         // Яндекс.Метрика
         if (config.yandexMetrika && window.ym) {
@@ -319,7 +202,7 @@ export function AnalyticsProvider({
         console.error('Analytics trackEvent error:', error);
       }
     },
-    [config],
+    [config, allowed],
   );
 
   /**
@@ -707,30 +590,8 @@ export function AnalyticsProvider({
 
   return (
     <>
-      {/* 
-        ⚡ ОПТИМИЗАЦИЯ ЗАГРУЗКИ АНАЛИТИКИ
-        
-        Изменено: strategy="afterInteractive" → strategy="lazyOnload"
-        
-        ПРЕИМУЩЕСТВА:
-        - Скрипты загружаются ПОСЛЕ полной загрузки страницы (после onLoad)
-        - Не блокируют FCP, LCP и другие Core Web Vitals
-        - Не влияют на TBT (Total Blocking Time)
-        
-        НЕДОСТАТКИ:
-        - Небольшая задержка в начале отслеживания (~1-2 сек)
-        - Может пропустить очень быстрые взаимодействия
-        
-        КОМПРОМИСС: Производительность важнее мгновенной аналитики
-        
-        🍪 COOKIE УВЕДОМЛЕНИЕ (НЕ CONSENT):
-        - Скрипты загружаются сразу при наличии конфигурации
-        - Информационный баннер показывается отдельно (не блокирует аналитику)
-        - Если аналитика отключена через env, скрипты не загружаются вообще
-      */}
-
       {/* Яндекс.Метрика */}
-      {config.yandexMetrika && (
+      {allowed && config.yandexMetrika && (
         <>
           <Script
             id="yandex-metrika"
@@ -758,21 +619,11 @@ export function AnalyticsProvider({
               `,
             }}
           />
-          <noscript>
-            <div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`https://mc.yandex.ru/watch/${config.yandexMetrika.id}`}
-                style={{ position: 'absolute', left: '-9999px' }}
-                alt=""
-              />
-            </div>
-          </noscript>
         </>
       )}
 
       {/* Google Analytics 4 */}
-      {config.googleAnalytics && (
+      {allowed && config.googleAnalytics && (
         <>
           <Script
             strategy="lazyOnload"
@@ -798,15 +649,6 @@ export function AnalyticsProvider({
 
       <AnalyticsContext.Provider value={contextValue}>
         {children}
-
-        {/* 
-          🍪 ИНФОРМАЦИОННЫЙ БАННЕР О COOKIES
-          
-          Показывается один раз при первом посещении сайта.
-          НЕ блокирует загрузку аналитики (чисто информационный).
-          Соответствует требованиям законодательства о прозрачности.
-        */}
-        {showNotice && <CookieNotice onClose={handleNoticeAcknowledge} />}
       </AnalyticsContext.Provider>
     </>
   );
