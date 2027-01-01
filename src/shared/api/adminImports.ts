@@ -17,6 +17,7 @@ export interface ImportJob {
   revision: number;
   createdAt: string;
   createdBy: string;
+  createdByName?: string | null;
   updatedAt: string;
   heartbeatAt: string | null;
   progress: { phase: string; processed: number; total: number | null };
@@ -29,6 +30,7 @@ export interface ImportJob {
     state: ImportState;
     at: string;
     actor: string;
+    actorName?: string | null;
     code: string | null;
   }[];
 }
@@ -55,6 +57,7 @@ export interface ImportReport extends Page<ReportItem> {
   canApply: boolean;
 }
 export interface ReportItem {
+  name?: string | null;
   externalId: string | null;
   change: 'new' | 'changed' | 'missing' | 'unchanged' | 'validation';
   fields: {
@@ -87,6 +90,8 @@ const text = (value: unknown): value is string =>
 const count = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0;
 const nullableText = (value: unknown) => value === null || text(value);
+const optionalName = (value: unknown, max: number) =>
+  value === undefined || value === null || (text(value) && value.length <= max);
 const date = (value: unknown) =>
   text(value) && Number.isFinite(Date.parse(value));
 const uuid = (value: unknown) => text(value) && /^[a-f0-9-]{36}$/.test(value);
@@ -108,6 +113,7 @@ export function parseImportJob(value: unknown): ImportJob {
     data.revision < 1 ||
     !date(data.createdAt) ||
     !text(data.createdBy) ||
+    !optionalName(data.createdByName, 200) ||
     !date(data.updatedAt) ||
     !(data.heartbeatAt === null || date(data.heartbeatAt)) ||
     !text(progress.phase) ||
@@ -125,6 +131,7 @@ export function parseImportJob(value: unknown): ImportJob {
       !importStates.includes(entry.state as ImportState) ||
       !date(entry.at) ||
       !text(entry.actor) ||
+      !optionalName(entry.actorName, 200) ||
       !nullableText(entry.code)
     )
       invalid();
@@ -193,6 +200,7 @@ export function parseImportReport(
     const item = object(value);
     if (
       !nullableText(item.externalId) ||
+      !optionalName(item.name, 300) ||
       !['new', 'changed', 'missing', 'unchanged', 'validation'].includes(
         String(item.change),
       ) ||
@@ -222,6 +230,7 @@ export function parseImportReport(
     });
     return {
       externalId: item.externalId,
+      name: item.name ?? null,
       change: item.change,
       fields,
       issues,

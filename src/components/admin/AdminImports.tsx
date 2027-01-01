@@ -17,7 +17,12 @@ import {
 } from '@/shared/api/adminImports';
 import { AdminApiError } from '@/shared/api/adminSession';
 import { useAdminSession } from './AdminSessionProvider';
-import { ImportHistory, importStateLabels, importTime } from './ImportHistory';
+import {
+  ImportHistory,
+  importActorName,
+  importStateLabels,
+  importTime,
+} from './ImportHistory';
 import styles from './Imports.module.scss';
 
 const changeLabels = {
@@ -43,8 +48,28 @@ export function AdminImports({ jobId }: { jobId: string }) {
   const [restoreId, setRestoreId] = useState('');
   const [pendingUpload, setPendingUpload] = useState(true);
   const [historyGeneration, setHistoryGeneration] = useState(0);
+  const [uploadStartedAt, setUploadStartedAt] = useState<number | null>(null);
+  const [uploadSeconds, setUploadSeconds] = useState(0);
+  const reportHeading = useRef<HTMLHeadingElement | null>(null);
   const active = useRef<AbortController | null>(null);
   const storageKey = `admin-import-upload-pending:${session?.user.id}`;
+
+  useEffect(() => {
+    if (uploadStartedAt === null) return;
+    setUploadSeconds(0);
+    const timer = window.setInterval(() => {
+      setUploadSeconds(Math.floor((Date.now() - uploadStartedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [uploadStartedAt]);
+
+  const reportPage = report?.page;
+  const reportVersion = report?.reportVersion;
+  useEffect(() => {
+    if (reportPage === undefined || !reportVersion) return;
+    reportHeading.current?.focus({ preventScroll: true });
+    reportHeading.current?.scrollIntoView({ block: 'start' });
+  }, [reportPage, reportVersion]);
 
   const fail = useCallback(
     (error: unknown) => {
@@ -159,15 +184,18 @@ export function AdminImports({ jobId }: { jobId: string }) {
     });
   }
 
-  async function act(action: 'review' | 'apply' | 'recalculate' | 'cancel') {
+  async function act(
+    action: 'review' | 'apply' | 'recalculate' | 'cancel',
+    skipViewing = false,
+  ) {
     if (!job || !session || !confirmed) return;
     if (action === 'apply' && !canApplyReport(job, report, review)) return;
     if (
       action === 'review' &&
       (!report ||
-        report.stale ||
+        !reportCurrent ||
         report.summary.errors ||
-        viewed.length < Math.max(1, report.totalPages))
+        (!skipViewing && viewed.length < Math.max(1, report.totalPages)))
     )
       return;
     const body =
@@ -233,8 +261,9 @@ export function AdminImports({ jobId }: { jobId: string }) {
       // Write before POST, so reload or a lost response cannot silently resend the archive.
       localStorage.setItem(storageKey, 'pending');
       setPendingUpload(true);
+      setUploadStartedAt(Date.now());
       setNotice(
-        'Загружаем и распаковываем архив. Это может занять несколько минут.',
+        'Передаём архив и проверяем XML. После загрузки появится задание.',
       );
       const next = await uploadImport(file, session.csrfToken, signal);
       if (signal.aborted) return;
@@ -242,6 +271,7 @@ export function AdminImports({ jobId }: { jobId: string }) {
       setPendingUpload(false);
       router.replace(`/admin/imports?job=${encodeURIComponent(next.id)}`);
     });
+    setUploadStartedAt(null);
   }
 
   const reportCurrent = Boolean(
@@ -269,7 +299,7 @@ export function AdminImports({ jobId }: { jobId: string }) {
           Архив до 50 МиБ. Загрузка создаёт задание; каталог изменится после
           просмотра отчёта и применения.
         </p>
-        {pendingUpload && (
+        {pendingUpload && uploadStartedAt === null && (
           <div className={styles.notice}>
             <p>
               Есть неподтверждённая загрузка. Обновите историю ниже и откройте
@@ -294,6 +324,7 @@ export function AdminImports({ jobId }: { jobId: string }) {
           </div>
         )}
         <form
+          aria-busy={uploadStartedAt !== null}
           onSubmit={event => {
             event.preventDefault();
             void upload();
@@ -309,8 +340,19 @@ export function AdminImports({ jobId }: { jobId: string }) {
             />
           </label>
           <button disabled={busy || pendingUpload || !file}>
-            Загрузить архив
+            {uploadStartedAt !== null ? 'Загрузка архива…' : 'Загрузить архив'}
           </button>
+          {uploadStartedAt !== null && (
+            <div className={styles.uploadStatus}>
+              <progress aria-label="Загрузка и проверка архива" />
+              <p role="status">
+                Передаём архив и проверяем XML. Прошло: {uploadSeconds} с.
+              </p>
+              <p>
+                Дождитесь номера задания. Повторно отправлять архив не нужно.
+              </p>
+            </div>
+          )}
         </form>
         <form
           onSubmit={event => {
@@ -349,8 +391,14 @@ export function AdminImports({ jobId }: { jobId: string }) {
                 {job.progress.total === null ? '' : ` из ${job.progress.total}`}
               </p>
               <p>
-                Автор: {job.createdBy} · {importTime(job.createdAt)} ·
-                Обновлено: {importTime(job.updatedAt)}
+                Автор:{' '}
+                {importActorName(
+                  job.createdBy,
+                  job.createdByName,
+                  session?.user,
+                )}{' '}
+                · {importTime(job.createdAt)} · Обновлено:{' '}
+                {importTime(job.updatedAt)}
               </p>
               {job.heartbeatAt && (
                 <p>Последний сигнал обработки: {importTime(job.heartbeatAt)}</p>
@@ -401,7 +449,12 @@ export function AdminImports({ jobId }: { jobId: string }) {
                   {job.history.map((entry, index) => (
                     <li key={index}>
                       {importStateLabels[entry.state]} · {importTime(entry.at)}{' '}
-                      · {entry.actor}
+                      ·{' '}
+                      {importActorName(
+                        entry.actor,
+                        entry.actorName,
+                        session?.user,
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -412,7 +465,13 @@ export function AdminImports({ jobId }: { jobId: string }) {
       )}
       {report && (
         <section className={styles.panel} aria-label="Отчёт импорта">
-          <h2>Отчёт</h2>
+          <h2
+            ref={reportHeading}
+            tabIndex={-1}
+            className={styles.reportHeading}
+          >
+            Отчёт
+          </h2>
           <p>Версия: {report.reportVersion}</p>
           {(report.stale ||
             job?.reportVersion !== report.reportVersion ||
@@ -438,9 +497,10 @@ export function AdminImports({ jobId }: { jobId: string }) {
             {report.items.map((item, index) => (
               <li key={index}>
                 <strong>
-                  {item.externalId ?? 'Общая проверка'} ·{' '}
+                  {item.name ?? item.externalId ?? 'Общая проверка'} ·{' '}
                   {changeLabels[item.change]}
                 </strong>
+                {item.externalId && <p>ID: {item.externalId}</p>}
                 <ul>
                   {item.fields.map(field => (
                     <li key={field.name}>
@@ -480,8 +540,15 @@ export function AdminImports({ jobId }: { jobId: string }) {
             </button>
           </nav>
           <p>
-            Просмотрите все страницы текущей версии, затем подтвердите просмотр.
-            После перезагрузки просмотр нужно подтвердить заново.
+            Просмотрите все страницы текущей версии и подтвердите просмотр либо
+            явно пропустите его. После перезагрузки подтверждение нужно
+            выполнить заново.
+          </p>
+          <p role="status">
+            Статус отчёта:{' '}
+            {canApplyReport(job, report, review)
+              ? 'Просмотрен'
+              : 'Не просмотрен'}
           </p>
           <div className={styles.actions}>
             <button
@@ -494,6 +561,25 @@ export function AdminImports({ jobId }: { jobId: string }) {
               onClick={() => void act('review')}
             >
               Подтвердить просмотр отчёта
+            </button>
+            <button
+              className={styles.dangerButton}
+              disabled={
+                busy ||
+                !reportCurrent ||
+                report.summary.errors > 0 ||
+                canApplyReport(job, report, review)
+              }
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Пропустить просмотр всех страниц и отметить текущий отчёт как просмотренный? Изменения каталога и предупреждения останутся без полной проверки. Импорт применяется отдельной кнопкой.',
+                  )
+                )
+                  void act('review', true);
+              }}
+            >
+              Пропуск просмотра отчёта
             </button>
             <button
               disabled={

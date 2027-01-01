@@ -14,7 +14,8 @@ description: Изменение каталога, поиска, карточки
 
 - Admin импорт: `/admin/imports?job=ID` → AdminImports → adminImports.ts → staff
   imports API AC-06–09. Версии report/review/apply и восстановление:
-  [AC-14](../../admin-imports.md). Историю читать с backend; upload после потери
+  [AC-14](../../admin-imports.md). Пропуск просмотра — явное подтверждение текущей
+  версии с предупреждением; применение остаётся отдельным действием. Историю читать с backend; upload после потери
   ответа автоматически не повторять. `/admin` использует imports и draft products count.
 
 - Admin товары: `/admin/products` → AdminProducts/ProductEditor → adminProducts.ts →
