@@ -13,6 +13,7 @@ export function createImportsFixture() {
       state: job.state,
       at: job.updatedAt,
       actor: 'fixture-staff',
+      actorName: 'Тестовый сотрудник',
       code: null,
     });
   };
@@ -25,6 +26,7 @@ export function createImportsFixture() {
       job.reportVersion,
       Array.from({ length: 51 }, (_, index) => ({
         externalId: `product-${index}`,
+        name: `Тестовый товар ${index}`,
         change: index === 1 ? 'changed' : index === 2 ? 'missing' : 'new',
         fields: [
           {
@@ -98,6 +100,7 @@ export function createImportsFixture() {
         createdAt: now,
         updatedAt: now,
         createdBy: 'fixture-staff',
+        createdByName: 'Тестовый сотрудник',
         heartbeatAt: null,
         progress: { phase: 'uploaded', processed: 0, total: null },
         baseImportId: null,

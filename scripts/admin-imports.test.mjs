@@ -35,6 +35,7 @@ const job = {
   revision: 1,
   createdAt: new Date().toISOString(),
   createdBy: 'staff',
+  createdByName: 'Vlad',
   updatedAt: new Date().toISOString(),
   heartbeatAt: null,
   progress: { phase: 'ready', processed: 1, total: 1 },
@@ -63,6 +64,7 @@ const report = {
   items: [
     {
       externalId: 'one',
+      name: 'Наименование товара',
       change: 'new',
       fields: [{ name: 'price', before: null, after: 12 }],
       issues: [{ severity: 'warning', code: 'WARNING', field: null }],
@@ -77,6 +79,48 @@ const review = { reviewId, reportVersion: version, baseImportId: null };
 
 test('job/report DTO boundary rejects malformed data, pagination and unsafe values', () => {
   assert.equal(api.parseImportJob(job).id, job.id);
+  assert.equal(api.parseImportJob(job).createdByName, 'Vlad');
+  assert.equal(
+    api.parseImportReport(report, job.id, 1).items[0].name,
+    'Наименование товара',
+  );
+  const legacyJob = { ...job };
+  delete legacyJob.createdByName;
+  assert.equal(api.parseImportJob(legacyJob).id, job.id);
+  const legacyItem = { ...report.items[0] };
+  delete legacyItem.name;
+  assert.equal(
+    api.parseImportReport({ ...report, items: [legacyItem] }, job.id, 1)
+      .items[0].name,
+    null,
+  );
+  assert.throws(() =>
+    api.parseImportJob({ ...job, createdByName: { password: 'bad' } }),
+  );
+  assert.throws(() =>
+    api.parseImportJob({ ...job, createdByName: 'x'.repeat(201) }),
+  );
+  assert.throws(() =>
+    api.parseImportJob({
+      ...job,
+      history: [
+        {
+          state: 'ready',
+          at: job.createdAt,
+          actor: 'staff',
+          code: null,
+          actorName: [],
+        },
+      ],
+    }),
+  );
+  assert.throws(() =>
+    api.parseImportReport(
+      { ...report, items: [{ ...report.items[0], name: 'x'.repeat(301) }] },
+      job.id,
+      1,
+    ),
+  );
   assert.equal(api.parseImportReport(report, job.id, 1).summary.warnings, 1);
   for (const patch of [
     { state: 'unknown' },

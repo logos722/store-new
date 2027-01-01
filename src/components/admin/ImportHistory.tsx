@@ -26,8 +26,23 @@ export function importTime(value: string) {
   return new Date(value).toLocaleString('ru-RU');
 }
 
+export function importActorName(
+  id: string,
+  name: string | null | undefined,
+  currentUser?: { id: string; name: string },
+) {
+  return (
+    name ??
+    (id === currentUser?.id
+      ? currentUser.name
+      : id === 'worker'
+        ? 'Обработчик'
+        : id)
+  );
+}
+
 export function ImportHistory({ generation = 0 }: { generation?: number }) {
-  const { rejectAccess } = useAdminSession();
+  const { session, rejectAccess } = useAdminSession();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Page<ImportJob> | null>(null);
   const [error, setError] = useState('');
@@ -74,7 +89,12 @@ export function ImportHistory({ generation = 0 }: { generation?: number }) {
                 </Link>
                 <p>
                   {importStateLabels[job.state]} · {importTime(job.createdAt)} ·
-                  Автор: {job.createdBy}
+                  Автор:{' '}
+                  {importActorName(
+                    job.createdBy,
+                    job.createdByName,
+                    session?.user,
+                  )}
                 </p>
                 <p>
                   Обновлено: {importTime(job.updatedAt)}

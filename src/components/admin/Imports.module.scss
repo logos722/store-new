@@ -63,6 +63,33 @@
   flex-wrap: wrap;
   gap: 16px;
 }
+.reportHeading {
+  scroll-margin-top: 24px;
+}
+.uploadStatus {
+  padding: 16px;
+  background: #eaf3ff;
+  border: 1px solid #3375b9;
+  border-radius: 6px;
+  progress {
+    width: 100%;
+  }
+  p {
+    margin-top: 8px;
+  }
+}
+.workspace .dangerButton {
+  background: #b42318;
+  color: white;
+  border: 1px solid #b42318;
+  &:hover:not(:disabled) {
+    background: #8f1b13;
+  }
+  &:focus-visible {
+    outline: 3px solid #b42318;
+    outline-offset: 3px;
+  }
+}
 .notice {
   padding: 12px;
   border-left: 4px solid #9c6500;
