@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useCallback, useRef } from 'react';
+import { useAnalyticsPermission } from '@/context/analytics/AnalyticsConsentProvider';
 import type {
   WebVitalMetric,
   WebVitalReport,
@@ -32,8 +33,16 @@ interface WebVitalsReporterProps {
 function generateSessionId(): string {
   // Проверяем существующий sessionId в sessionStorage
   if (typeof window !== 'undefined') {
-    const existingSessionId = sessionStorage.getItem('webVitalsSessionId');
-    if (existingSessionId) {
+    let existingSessionId: string | null = null;
+    try {
+      existingSessionId = sessionStorage.getItem('webVitalsSessionId');
+    } catch {
+      /* Use an in-memory session below. */
+    }
+    if (
+      existingSessionId &&
+      /^[A-Za-z0-9._-]{1,128}$/.test(existingSessionId)
+    ) {
       return existingSessionId;
     }
   }
@@ -42,7 +51,11 @@ function generateSessionId(): string {
   const sessionId = `${Date.now()}-${Math.random().toString(36).substring(2, 15)}`;
 
   if (typeof window !== 'undefined') {
-    sessionStorage.setItem('webVitalsSessionId', sessionId);
+    try {
+      sessionStorage.setItem('webVitalsSessionId', sessionId);
+    } catch {
+      /* Storage is optional for page-local metrics. */
+    }
   }
 
   return sessionId;
@@ -72,21 +85,27 @@ function shouldSendMetric(samplingRate: number = 1): boolean {
 }
 
 export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
+  const { allowed } = useAnalyticsPermission();
+  const enabled = config.enabled && allowed;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  const registered = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
   const sentMetricsRef = useRef<Set<string>>(new Set());
 
   // Инициализация sessionId
   useEffect(() => {
-    if (config.enabled) {
+    if (enabled) {
       sessionIdRef.current = generateSessionId();
     }
-  }, [config.enabled]);
+  }, [enabled]);
 
   /**
    * Отправка метрики на сервер
    */
   const sendMetricToServer = useCallback(
     async (report: WebVitalReport): Promise<void> => {
+      if (!enabledRef.current) return;
       // Проверяем, не отправляли ли мы уже эту метрику
       const metricKey = `${report.name}-${report.id}`;
       if (sentMetricsRef.current.has(metricKey)) {
@@ -137,7 +156,7 @@ export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
   const handleWebVital = useCallback(
     (metric: WebVitalMetric) => {
       // Проверяем, включен ли мониторинг
-      if (!config.enabled) {
+      if (!enabledRef.current) {
         return;
       }
 
@@ -156,8 +175,13 @@ export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
 
       // Обогащаем метрику дополнительными данными
       const report: WebVitalReport = {
-        ...metric,
-        url: window.location.href,
+        id: metric.id,
+        name: metric.name,
+        value: metric.value,
+        rating: metric.rating,
+        delta: metric.delta,
+        navigationType: metric.navigationType,
+        url: window.location.origin + window.location.pathname,
         pathname: window.location.pathname,
         timestamp: new Date().toISOString(),
         userAgent: navigator.userAgent,
@@ -172,7 +196,6 @@ export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
       sendMetricToServer(report);
     },
     [
-      config.enabled,
       config.samplingRate,
       config.coreOnly,
       config.version,
@@ -182,7 +205,7 @@ export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
   );
 
   useEffect(() => {
-    if (!config.enabled) {
+    if (!enabled || registered.current) {
       return;
     }
 
@@ -197,6 +220,8 @@ export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
         const { onCLS, onFCP, onLCP, onTTFB, onINP } = await import(
           'web-vitals'
         );
+        if (!enabledRef.current || registered.current) return;
+        registered.current = true;
 
         // Подписываемся на все метрики
         onCLS(handleWebVital);
@@ -216,7 +241,7 @@ export function WebVitalsReporter({ config }: WebVitalsReporterProps) {
     };
 
     reportWebVitals();
-  }, [config.enabled, config.debug, handleWebVital]);
+  }, [enabled, config.debug, handleWebVital]);
 
   // Компонент не рендерит ничего визуального
   return null;

@@ -29,6 +29,11 @@ const steps = [
   ],
   ['JSON-LD regression tests', null, ['--test', 'scripts/json-ld.test.mjs']],
   [
+    'analytics configuration and collector tests',
+    null,
+    ['--test', 'scripts/analytics.test.mjs'],
+  ],
+  [
     'admin session regression tests',
     null,
     ['--test', 'scripts/admin-session.test.mjs'],

@@ -1,75 +1,33 @@
-/**
- * Константы для системы аналитики
- *
- * ⚠️ ВАЖНО: Создайте файл .env.local и добавьте настоящие ID:
- *
- * # Включение/отключение аналитики (по умолчанию включена в production)
- * NEXT_PUBLIC_ANALYTICS_ENABLED=true
- *
- * # ID счетчиков
- * NEXT_PUBLIC_YANDEX_METRIKA_ID=ваш_id
- * NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX
- *
- * ПРИМЕЧАНИЕ: Cookie согласие больше не требуется.
- * Теперь используется информационный баннер (показывается один раз).
- * Аналитика загружается сразу при наличии конфигурации.
- */
+import type { AnalyticsConfig } from '@/types/analytics';
 
-import { AnalyticsConfig } from '@/types/analytics';
+// NEXT_PUBLIC values are fixed by the frontend build, including the consent policy.
+const consentPolicy = process.env.NEXT_PUBLIC_ANALYTICS_REQUIRE_CONSENT;
+if (consentPolicy && consentPolicy !== 'true')
+  throw new Error('Explicit analytics consent is required');
+const enabled = process.env.NEXT_PUBLIC_ANALYTICS_ENABLED === 'true';
+const yandexId = process.env.NEXT_PUBLIC_YANDEX_METRIKA_ID?.trim();
+const googleId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
+if (enabled && yandexId && !/^[1-9]\d{0,14}$/.test(yandexId))
+  throw new Error('Invalid YANDEX_METRIKA_ID');
+if (enabled && googleId && !/^G-[A-Z0-9]{4,32}$/.test(googleId))
+  throw new Error('Invalid GA_MEASUREMENT_ID');
 
-/**
- * Проверка, включена ли аналитика
- * Можно отключить через NEXT_PUBLIC_ANALYTICS_ENABLED=false
- */
-const isAnalyticsEnabled = () => {
-  // В production по умолчанию включена (если не отключена явно)
-  // В development по умолчанию отключена (если не включена явно)
-  const envEnabled = process.env.NEXT_PUBLIC_ANALYTICS_ENABLED;
-
-  if (envEnabled !== undefined) {
-    return envEnabled === 'true';
-  }
-
-  // Дефолтное поведение: включена только в production
-  return process.env.NODE_ENV === 'production';
-};
-
-/**
- * Конфигурация аналитики для production
- *
- * В development режиме аналитика будет работать с debug флагом,
- * но не будет отправлять данные на реальные счетчики (если ID не указаны)
- *
- * ⚡ ПРОИЗВОДИТЕЛЬНОСТЬ:
- * - Если аналитика отключена, скрипты не загружаются вообще
- * - Если ID не указаны, скрипты не загружаются
- * - Аналитика загружается сразу (lazyOnload стратегия для производительности)
- * - Информационный баннер о cookies не блокирует загрузку
- */
 export const ANALYTICS_CONFIG: AnalyticsConfig = {
-  // Яндекс.Метрика (критически важна для СНГ рынка)
+  requireConsent: true,
   yandexMetrika:
-    isAnalyticsEnabled() && process.env.NEXT_PUBLIC_YANDEX_METRIKA_ID
+    enabled && yandexId
       ? {
-          id: process.env.NEXT_PUBLIC_YANDEX_METRIKA_ID,
-          clickmap: true, // Карта кликов
-          trackLinks: true, // Отслеживание внешних ссылок
-          accurateTrackBounce: true, // Точный показатель отказов
-          webvisor: false, // Вебвизор (отключен для производительности, включите при необходимости)
-          ecommerce: true, // E-commerce данные
-          triggerEvent: true, // Триггерные события
+          id: yandexId,
+          clickmap: true,
+          trackLinks: true,
+          accurateTrackBounce: true,
+          webvisor: false,
+          ecommerce: true,
+          triggerEvent: true,
         }
       : undefined,
-
-  // Google Analytics 4 (для международной аудитория)
   googleAnalytics:
-    isAnalyticsEnabled() && process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
-      ? {
-          measurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID,
-        }
-      : undefined,
-
-  // Debug режим в development
+    enabled && googleId ? { measurementId: googleId } : undefined,
   debug: process.env.NODE_ENV === 'development',
 };
 

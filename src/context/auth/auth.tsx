@@ -27,7 +27,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // при старте поднимаем токен и пользователя
   useEffect(() => {
-    const t = localStorage.getItem('jwt');
+    let t: string | null;
+    try {
+      t = localStorage.getItem('jwt');
+    } catch {
+      setLoading(false);
+      return;
+    }
     if (t) {
       setToken(t);
       fetchMe(t)

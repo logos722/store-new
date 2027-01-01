@@ -1,54 +1,82 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { WebVitalReport } from '@/types/webVitals';
+import { WEB_VITALS_CONFIG } from '@/constants/webVitals';
 
-/**
- * API для сбора Web Vitals метрик
- *
- * POST /api/web-vitals
- *
- * Если у вас нет собственной системы хранения метрик,
- * этот endpoint просто логирует их в консоль.
- *
- * Для production вы можете:
- * 1. Сохранять в базу данных
- * 2. Отправлять в сторонний сервис (Datadog, Sentry, etc.)
- * 3. Отправлять в Google Analytics через Measurement Protocol API
- * 4. Просто отключить (NEXT_PUBLIC_WEB_VITALS_ENABLED=false)
- */
-export async function POST(request: NextRequest) {
+const names = ['CLS', 'FCP', 'FID', 'LCP', 'TTFB', 'INP'];
+const ratings = ['good', 'needs-improvement', 'poor'];
+const maxBytes = 8192;
+
+async function readMetric(request: NextRequest) {
+  const reader = request.body?.getReader();
+  if (!reader) return { error: 400 } as const;
+  let bytes = 0;
+  let text = '';
+  const decoder = new TextDecoder();
+  let chunk = await reader.read();
+  while (!chunk.done) {
+    const value = chunk.value;
+    bytes += value.byteLength;
+    if (bytes > maxBytes) {
+      await reader.cancel();
+      return { error: 413 } as const;
+    }
+    text += decoder.decode(value, { stream: true });
+    chunk = await reader.read();
+  }
+  text += decoder.decode();
   try {
-    const metric: WebVitalReport = await request.json();
+    return { data: JSON.parse(text) as unknown };
+  } catch {
+    return { error: 400 } as const;
+  }
+}
 
-    // Валидация базовых полей
-    if (!metric.name || !metric.value) {
+export async function POST(request: NextRequest) {
+  // Disabled and unconfigured collectors never contact a third party.
+  if (!WEB_VITALS_CONFIG.enabled)
+    return new NextResponse(null, { status: 204 });
+  const measurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
+  const apiSecret = process.env.GA_API_SECRET;
+  if (!measurementId || !apiSecret)
+    return new NextResponse(null, { status: 204 });
+  if (!/^G-[A-Z0-9]{4,32}$/.test(measurementId))
+    return NextResponse.json({ success: false }, { status: 503 });
+  try {
+    const input = await readMetric(request);
+    if ('error' in input)
+      return NextResponse.json({ success: false }, { status: input.error });
+    const metric = input.data;
+    if (
+      !metric ||
+      typeof metric !== 'object' ||
+      Array.isArray(metric) ||
+      !('name' in metric) ||
+      typeof metric.name !== 'string' ||
+      !names.includes(metric.name) ||
+      !('value' in metric) ||
+      typeof metric.value !== 'number' ||
+      !Number.isFinite(metric.value) ||
+      metric.value < 0 ||
+      !('rating' in metric) ||
+      typeof metric.rating !== 'string' ||
+      !ratings.includes(metric.rating) ||
+      !('sessionId' in metric) ||
+      typeof metric.sessionId !== 'string' ||
+      !/^[A-Za-z0-9._-]{1,128}$/.test(metric.sessionId)
+    ) {
       return NextResponse.json(
         { success: false, error: 'Invalid metric data' },
         { status: 400 },
       );
     }
-
-    // В production рекомендуется логировать только в development
-    // или отправлять в систему мониторинга
-    if (process.env.NODE_ENV === 'development') {
-      console.log('📊 Web Vitals:', {
-        name: metric.name,
-        value: metric.value,
-        rating: metric.rating,
-        pathname: metric.pathname,
-      });
-    }
-
-    // TODO: Здесь можно добавить отправку метрик в вашу систему мониторинга
-    // Примеры:
-    //
-    // 1. Сохранение в базу данных:
-    // await db.webVitals.create({ data: metric });
-    //
-    // 2. Отправка в Google Analytics:
-    await fetch(
-      `https://www.google-analytics.com/mp/collect?measurement_id=${process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}&api_secret=${process.env.GA_API_SECRET}`,
+    const response = await fetch(
+      'https://www.google-analytics.com/mp/collect?measurement_id=' +
+        encodeURIComponent(measurementId) +
+        '&api_secret=' +
+        encodeURIComponent(apiSecret),
       {
         method: 'POST',
+        signal: AbortSignal.timeout(5000),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           client_id: metric.sessionId,
           events: [
@@ -64,32 +92,24 @@ export async function POST(request: NextRequest) {
         }),
       },
     );
-    //
-    // 3. Отправка в Datadog/Sentry/etc.:
-    // await monitoringService.trackMetric(metric);
-
-    return NextResponse.json({
-      success: true,
-      message: 'Metric received',
-    });
-  } catch (error) {
-    console.error('Error processing web vitals:', error);
-
+    if (!response.ok)
+      return NextResponse.json(
+        { success: false, error: 'Collector unavailable' },
+        { status: 502 },
+      );
+    return NextResponse.json({ success: true });
+  } catch {
+    // Fetch errors can include the server-only secret in the collector URL.
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
-      { status: 500 },
+      { success: false, error: 'Collector unavailable' },
+      { status: 502 },
     );
   }
 }
 
-/**
- * GET endpoint для проверки работоспособности API
- */
 export async function GET() {
   return NextResponse.json({
     status: 'ok',
-    message: 'Web Vitals API is running',
-    endpoint: '/api/web-vitals',
-    method: 'POST',
+    enabled: WEB_VITALS_CONFIG.enabled,
   });
 }

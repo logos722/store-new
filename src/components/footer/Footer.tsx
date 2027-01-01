@@ -2,6 +2,7 @@ import Link from 'next/link';
 import React from 'react';
 import { COMPANY_INFO } from '@/constants/footerPages';
 import styles from './Footer.module.scss';
+import { AnalyticsSettingsButton } from '@/context/analytics/AnalyticsConsentProvider';
 
 /**
  * Footer компонент с улучшенной структурой и контактной информацией
@@ -147,6 +148,7 @@ const Footer: React.FC = () => {
             © {new Date().getFullYear()} {COMPANY_INFO.legalName}. Все права
             защищены.
           </p>
+          <AnalyticsSettingsButton />
           <div className={styles.schedule}>
             <p>{COMPANY_INFO.contact.schedule.weekdays}</p>
             <p>{COMPANY_INFO.contact.schedule.saturday}</p>
